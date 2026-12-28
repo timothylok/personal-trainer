@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BandStrip, Demo, MoveDetail } from './components';
+import { localize, useI18n } from './i18n';
+import { StretchPhoto } from './Stretches';
 import { buildSteps, movesFor, type Effort } from './lib/plan';
 import { moveTo, record, toEntry, type Active, type State } from './lib/store';
 
@@ -36,7 +38,8 @@ function signal() {
 }
 
 /** Counts down against the clock, so time spent with the screen off still counts. */
-function Countdown({ seconds, deadline }: { seconds: number; deadline?: number }) {
+function Countdown({ seconds, deadline, sides = false }: { seconds: number; deadline?: number; sides?: boolean }) {
+  const { t } = useI18n();
   const remaining = (end: number) => Math.min(seconds, Math.max(0, Math.ceil((end - Date.now()) / 1000)));
   const [left, setLeft] = useState(() => (deadline === undefined ? seconds : remaining(deadline)));
   const [endsAt, setEndsAt] = useState<number | null>(() => (deadline !== undefined && left > 0 ? deadline : null));
@@ -44,14 +47,18 @@ function Countdown({ seconds, deadline }: { seconds: number; deadline?: number }
     if (endsAt === null) return;
     const tick = () => {
       const rest = remaining(endsAt);
-      setLeft(rest);
+      setLeft((before) => {
+        // Two-sided holds buzz at the halfway point.
+        if (sides && before > seconds / 2 && rest <= seconds / 2 && rest > 0) signal();
+        return rest;
+      });
       if (rest === 0) {
         signal();
         setEndsAt(null);
       }
     };
-    const t = setInterval(tick, 250);
-    return () => clearInterval(t);
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
   }, [endsAt]);
 
   return (
@@ -68,10 +75,10 @@ function Countdown({ seconds, deadline }: { seconds: number; deadline?: number }
             setEndsAt(Date.now() + left * 1000);
           }}
         >
-          開始計時
+          {t.startTimer}
         </button>
       )}
-      <p role="status">{left === 0 ? '時間到。' : ''}</p>
+      <p role="status">{left === 0 ? t.timeUp : sides && left <= seconds / 2 ? t.switchSide : ''}</p>
     </div>
   );
 }
@@ -100,11 +107,12 @@ function useWakeLock() {
   }, []);
 }
 
-const EFFORT_LABEL: Record<Effort, string> = { easy: '很輕鬆', ok: '剛剛好', hard: '很吃力' };
+const EFFORTS: Effort[] = ['easy', 'ok', 'hard'];
 
 export function Session({ active, update, onExit }: Props) {
   useWakeLock();
-  const steps = buildSteps(active.level);
+  const { t, lang } = useI18n();
+  const steps = buildSteps(active.level, active.squat);
   const step = steps[active.index];
   const top = useRef<HTMLHeadingElement>(null);
 
@@ -133,42 +141,43 @@ export function Session({ active, update, onExit }: Props) {
     return (
       <main className="session finish">
         <h1 ref={top} tabIndex={-1}>
-          做完了
+          {t.doneTitle}
         </h1>
-        <p>今天的強度如何？我會照這個調整建議。</p>
-        {(Object.keys(EFFORT_LABEL) as Effort[]).map((e) => (
+        <p>{t.effortAsk}</p>
+        {EFFORTS.map((e) => (
           <button key={e} type="button" className="secondary" onClick={() => finish(e)}>
-            {EFFORT_LABEL[e]}
+            {t.effort[e]}
           </button>
         ))}
         <button type="button" className="link" onClick={() => go(-1)}>
-          回上一步
+          {t.backStep}
         </button>
       </main>
     );
   }
 
-  const moves = movesFor(active.level);
+  const moves = movesFor(active.level, active.squat);
   // Segments already finished in the current round.
   const doneInRound =
     step.kind === 'move' ? step.position - 1 : step.kind === 'warmup' ? 0 : moves.length;
 
-  const title =
-    step.kind === 'move' ? step.move.name : step.kind === 'rest' ? '休息一下' : step.drill.name;
+  const move = step.kind === 'move' ? localize(step.move, lang) : null;
+  const drill = step.kind === 'warmup' || step.kind === 'cooldown' ? (lang === 'en' ? step.drill.en : step.drill) : null;
+  const title = move?.name ?? drill?.name ?? t.restTitle;
   const where =
     step.kind === 'move'
-      ? `第 ${step.round} 輪，第 ${step.position} / ${step.count} 個`
+      ? t.whereMove(step.round, step.position, step.count)
       : step.kind === 'rest'
-        ? `接下來是第 ${step.nextRound} 輪`
+        ? t.whereRest(step.nextRound)
         : step.kind === 'warmup'
-          ? '熱身'
-          : '收操';
+          ? t.warmup
+          : t.cooldown;
 
   return (
     <main className="session">
       <header>
         <button type="button" className="link" onClick={onExit}>
-          暫停離開
+          {t.pauseLeave}
         </button>
         <span>{where}</span>
       </header>
@@ -178,36 +187,54 @@ export function Session({ active, update, onExit }: Props) {
         {title}
       </h1>
 
-      {step.kind === 'move' && (
+      {step.kind === 'move' && move && (
         <>
           <p className="dose">
-            {step.move.perSide && <span>每邊</span>}
+            {move.perSide && t.perSideBefore && <span>{t.perSideBefore}</span>}
             <b>{step.dose}</b>
-            <span>{step.move.unit}</span>
+            <span>{move.unit}</span>
+            {move.perSide && t.perSideAfter && <span>{t.perSideAfter}</span>}
           </p>
-          <Demo key={active.index} move={step.move} />
-          <MoveDetail move={step.move} starter={active.level === 'starter'} />
+          <Demo key={active.index} move={move} />
+          <MoveDetail move={move} starter={active.level === 'starter'} />
         </>
       )}
       {(step.kind === 'warmup' || step.kind === 'cooldown') && (
         <>
-          <p className="how">{step.drill.how}</p>
-          <Countdown key={active.index} seconds={step.drill.seconds} />
+          {step.drill.stretch && drill && (
+            <>
+              <p className="hold">{step.drill.stretch.perSide ? t.holdEachSide : t.hold}</p>
+  <Countdown key={active.index} seconds={step.drill.seconds} sides={step.drill.stretch.perSide} />
+              <StretchPhoto key={active.index} frame={step.drill.stretch.frame} name={drill.name} />
+            </>
+          )}
+          <p className="how">{drill?.how}</p>
+          {!step.drill.stretch && <Countdown key={active.index} seconds={step.drill.seconds} />}
+          {step.drill.stretch && (
+            <p className="targets">
+              {t.stretchHow} {t.targets(step.drill.stretch.areas.map((a) => t.areas[a]))}
+            </p>
+          )}
+          {step.kind === 'cooldown' && (
+            <button type="button" className="link" onClick={() => go(steps.length - active.index)}>
+              {t.skipCooldown}
+            </button>
+          )}
         </>
       )}
       {step.kind === 'rest' && (
         <>
-          <p className="how">喝口水，調整呼吸。</p>
+          <p className="how">{t.restHow}</p>
           <Countdown key={active.index} seconds={step.seconds} deadline={active.restEndsAt} />
         </>
       )}
 
       <nav className="actions">
         <button type="button" className="secondary" onClick={() => go(-1)} disabled={active.index === 0}>
-          上一個
+          {t.previous}
         </button>
         <button type="button" className="primary" onClick={() => go(1)}>
-          {step.kind === 'rest' ? '開始下一輪' : '完成，下一個'}
+          {step.kind === 'rest' ? t.nextRound : t.next}
         </button>
       </nav>
     </main>

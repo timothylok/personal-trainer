@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 
 const results = await Promise.all(
-  ['daily', 'full'].map(
+  ['daily', 'full', 'en'].map(
     (part) =>
       new Promise((resolve) => spawn(process.execPath, ['e2e/run.mjs', part], { stdio: 'inherit' }).on('exit', resolve)),
   ),

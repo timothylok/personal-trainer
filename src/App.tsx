@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { BandStrip, Demo, MoveDetail, doseText } from './components';
-import { MOVES, GROUP_LABEL, type Group } from './data/exercises';
+import { BandStrip, Demo, LangToggle, MoveDetail } from './components';
+import { EXTRA_SQUAT, MOVES, type Group } from './data/exercises';
+import { HTML_LANG, LangContext, localize, STRINGS, useI18n } from './i18n';
 import {
-  advice, dateKey, estimateMinutes, LEVELS, movesFor, streak, WEEK, weekDates,
+  advice, dateKey, estimateMinutes, LEVELS, lowerLevel, movesFor, streak, WEEK, weekDates,
   type DayPlan, type Level,
 } from './lib/plan';
 import { expire, record, startSession, useStore, type State } from './lib/store';
 import { Session, unlockAudio } from './Session';
+import { StretchList } from './Stretches';
+import { STRETCHES } from './data/stretches';
+import { DAY_AREAS, pickStretches } from './lib/stretch';
 
 type Route = 'today' | 'week' | 'moves' | 'session';
 const ROUTES: Route[] = ['today', 'week', 'moves', 'session'];
@@ -15,7 +19,9 @@ const readRoute = (): Route => ROUTES.find((r) => location.hash === `#/${r}`) ??
 const go = (r: Route) => {
   location.hash = `/${r}`;
 };
-const DAY_NAMES = ['日', '一', '二', '三', '四', '五', '六'];
+
+const dose = (t: (typeof STRINGS)['zh'], amount: string, unit: string, perSide: boolean) =>
+  perSide ? t.perSideShort(amount, unit) : `${amount} ${unit}`;
 
 /** Re-reads the date when the app comes back to the foreground, e.g. the next morning. */
 function useToday() {
@@ -38,16 +44,22 @@ interface ViewProps {
   today: Date;
 }
 
-function Circuit({ state, update, today }: ViewProps) {
-  const { level, active, history } = state;
+function Circuit({ state, update, today, onEasyDay }: ViewProps & { onEasyDay: () => void }) {
+  const { t, lang } = useI18n();
+  const { active, history } = state;
+  // A paused workout keeps its own level and extras, which may differ from the saved choice.
+  const level = active?.level ?? state.level;
+  const squat = active ? active.squat === true : state.squat;
   const tip = advice(history, level);
-  const moves = movesFor(level);
+  const moves = movesFor(level, squat).map((m) => localize(m, lang));
   const doneToday = history.some((e) => e.date === dateKey(today) && e.type === 'circuit');
 
   const [confirming, setConfirming] = useState(false);
-  const start = () => {
+  const [asking, setAsking] = useState<'feel' | 'tired' | null>(null);
+  const lower = lowerLevel(state.level);
+  const start = (l: Level = state.level) => {
     unlockAudio();
-    update((s) => ({ ...s, active: startSession(s.level) }));
+    update((s) => ({ ...s, active: startSession(l, Date.now(), s.squat) }));
     go('session');
   };
   const setLevel = (l: Level) => update((s) => ({ ...s, level: l }));
@@ -56,48 +68,87 @@ function Circuit({ state, update, today }: ViewProps) {
     <>
       {!active && (
       <fieldset className="levels">
-        <legend>選擇強度</legend>
+        <legend>{t.chooseLevel}</legend>
         {(Object.keys(LEVELS) as Level[]).map((l) => (
           <label key={l}>
             <input type="radio" name="level" checked={level === l} onChange={() => setLevel(l)} />
-            <span>{LEVELS[l].label}</span>
+            <span>{t.levels[l].label}</span>
           </label>
         ))}
       </fieldset>
       )}
       <p>
-        {active && `${LEVELS[level].label}：`}
-        {LEVELS[level].summary}，約 {estimateMinutes(level)} 分鐘（含熱身與收操）。
+        {active && t.activeLevel(t.levels[level].label)}
+        {t.levelLine(t.levels[level].summary, estimateMinutes(level, squat))}
+        {squat && ` ${t.plusSquat}`}
       </p>
+      {!active && (
+        <label className="extra">
+          <input type="checkbox" checked={state.squat} onChange={(e) => {
+            const on = e.target.checked;
+            update((s) => ({ ...s, squat: on }));
+          }} />
+          {t.addSquat}
+        </label>
+      )}
       <BandStrip moves={moves} />
       <ul className="legend">
-        {(Object.keys(GROUP_LABEL) as Group[]).filter((g) => moves.some((m) => m.group === g)).map((g) => (
+        {(Object.keys(t.groups) as Group[]).filter((g) => moves.some((m) => m.group === g)).map((g) => (
           <li key={g}>
             <i className={`g-${g}`} />
-            {GROUP_LABEL[g]}
+            {t.groups[g]}
           </li>
         ))}
       </ul>
 
       {!active && (
         <p className="check">
-          選做完還能再做 3 下的重量。開始前檢查彈力帶沒有裂痕，固定點拉一下不會鬆脫。
+          {t.check}
         </p>
       )}
 
       {tip && !active && (
         <div className="coach">
-          <p>{tip.text}</p>
+          <p>{t.advice[tip.key]}</p>
           {tip.next && (
             <button type="button" className="secondary" onClick={() => setLevel(tip.next!)}>
-              改用{LEVELS[tip.next].label}
+              {t.useLevel(t.levels[tip.next].label)}
             </button>
           )}
         </div>
       )}
 
-      {doneToday && !active && <p className="done-note">今天的循環訓練完成了。</p>}
-      {active ? (
+      {doneToday && !active && <p className="done-note">{t.doneToday}</p>}
+      {asking ? (
+        <section
+          className="feel"
+          aria-live="polite"
+          // The question appears below the fold on phones.
+          ref={(el) => el?.scrollIntoView({ block: 'nearest' })}
+          key={asking}
+        >
+          {asking === 'feel' ? (
+            <>
+              <h2>{t.feelAsk}</h2>
+              <button type="button" className="secondary" onClick={() => start()}>{t.feel.fresh}</button>
+              <button type="button" className="secondary" onClick={() => start()}>{t.feel.normal}</button>
+              <button type="button" className="secondary" onClick={() => setAsking('tired')}>{t.feel.tired}</button>
+            </>
+          ) : (
+            <>
+              <p>{lower ? t.tiredLower(t.levels[lower].label) : t.tiredStarter}</p>
+              <button type="button" className="primary" onClick={lower ? () => start(lower) : onEasyDay}>
+                {lower ? t.doLower(t.levels[lower].label) : t.doMobility}
+              </button>
+              <button type="button" className="secondary" onClick={() => start()}>{t.keepLevel}</button>
+            </>
+          )}
+          <button type="button" className="link" onClick={() => {
+            setAsking(null);
+            setConfirming(false);
+          }}>{t.cancel}</button>
+        </section>
+      ) : active ? (
         <div className="start">
           <button
             type="button"
@@ -107,26 +158,26 @@ function Circuit({ state, update, today }: ViewProps) {
               go('session');
             }}
           >
-            繼續訓練
+            {t.resume}
           </button>
-          <button type="button" className="link" onClick={confirming ? start : () => setConfirming(true)}>
-            {confirming ? '確定清除進度，重新開始' : '從頭開始'}
+          <button type="button" className="link" onClick={confirming ? () => setAsking('feel') : () => setConfirming(true)}>
+            {confirming ? t.restartConfirm : t.restart}
           </button>
         </div>
       ) : (
         <div className="start">
-          <button type="button" className="primary" onClick={start}>
-            {doneToday ? '再做一次' : '開始訓練'}
+          <button type="button" className="primary" onClick={() => setAsking('feel')}>
+            {doneToday ? t.again : t.start}
           </button>
         </div>
       )}
 
-      <h2>今天的動作</h2>
+      <h2>{t.todaysMoves}</h2>
       <ol className="list">
         {moves.map((m) => (
           <li key={m.id} className={`g-${m.group}`}>
             <span>{m.name}</span>
-            <span>{doseText(level === 'starter' ? m.starterDose : m.dose, m.unit, m.perSide)}</span>
+            <span>{dose(t, level === 'starter' ? m.starterDose : m.dose, m.unit, m.perSide)}</span>
           </li>
         ))}
       </ol>
@@ -135,17 +186,19 @@ function Circuit({ state, update, today }: ViewProps) {
 }
 
 function Light({ plan, state, update, today }: ViewProps & { plan: DayPlan }) {
+  const { t } = useI18n();
   const key = dateKey(today);
   const done = state.history.some((e) => e.date === key && e.type === plan.type);
+  const areas = plan.type === 'cardio' || plan.type === 'mobility' ? DAY_AREAS[plan.type] : [];
   return (
     <>
       <ul className="tasks">
-        {plan.tasks.map((t) => (
-          <li key={t}>{t}</li>
+        {t.days[plan.key].tasks.map((task) => (
+          <li key={task}>{task}</li>
         ))}
       </ul>
       {done ? (
-        <p className="done-note">今天已完成。</p>
+        <p className="done-note">{t.lightDone}</p>
       ) : (
         <div className="start">
           <button
@@ -153,9 +206,16 @@ function Light({ plan, state, update, today }: ViewProps & { plan: DayPlan }) {
             className="primary"
             onClick={() => update((s) => ({ ...s, history: record(s.history, { date: key, type: plan.type }) }))}
           >
-            {plan.type === 'rest' ? '記下今天有休息' : '標記完成'}
+            {plan.type === 'rest' ? t.markRest : t.markDone}
           </button>
         </div>
+      )}
+      {areas.length > 0 && (
+        <>
+          <h2>{t.suggested}</h2>
+          <p className="targets">{t.stretchHow}</p>
+          <StretchList stretches={pickStretches(areas)} />
+        </>
       )}
     </>
   );
@@ -163,45 +223,61 @@ function Light({ plan, state, update, today }: ViewProps & { plan: DayPlan }) {
 
 function Today(props: ViewProps) {
   const { state, today, update } = props;
+  const { t } = useI18n();
   const plan = WEEK[today.getDay()];
+  const planned = t.days[plan.key];
   const [override, setOverride] = useState(false);
+  const [easy, setEasy] = useState<boolean | null>(null);
   const didCircuit = state.history.some((e) => e.date === dateKey(today) && e.type === 'circuit');
+  const didEasy =
+    plan.type === 'circuit' && state.history.some((e) => e.date === dateKey(today) && e.type === 'mobility');
+  // An explicit tap wins; otherwise a logged easy day keeps showing after a reload.
+  const showEasy = !didCircuit && !state.active && (easy ?? didEasy);
   const circuit = plan.type === 'circuit' || override || didCircuit || state.active !== null;
   const run = streak(state.history, today);
 
   return (
     <main>
       <p className="date">
-        {today.getMonth() + 1} 月 {today.getDate()} 日，星期{DAY_NAMES[today.getDay()]}
-        {run > 1 && <strong>連續 {run} 天</strong>}
+        {t.date(today)}
+        {run > 1 && <strong>{t.streak(run)}</strong>}
       </p>
-      <h1>{circuit ? '全身循環訓練' : plan.title}</h1>
-      <p className="why">{circuit && plan.type !== 'circuit'
-          ? didCircuit
-            ? `原訂是${plan.title}，你改做了循環訓練。明天讓身體恢復。`
-            : `原訂是${plan.title}。身體有恢復好再練。`
-          : plan.why}</p>
+      <h1>{showEasy ? t.days.mobility.title : circuit ? t.days.circuit.title : planned.title}</h1>
+      <p className="why">
+        {showEasy
+          ? t.days.mobility.why
+          : circuit && plan.type !== 'circuit'
+            ? (didCircuit ? t.insteadDone : t.insteadPlanned)(planned.title)
+            : planned.why}
+      </p>
 
       {!state.safetyAccepted && (
         <section className="safety">
-          <h2>開始前先確認</h2>
+          <h2>{t.safetyTitle}</h2>
           <p>
-            有心臟病、高血壓、關節或背部傷病、懷孕，或很久沒運動，請先問過醫師。訓練中出現胸痛、頭暈、異常喘或關節刺痛，立刻停止。
+            {t.safetyBody}
           </p>
           <button type="button" className="secondary" onClick={() => update((s) => ({ ...s, safetyAccepted: true }))}>
-            我了解了
+            {t.safetyOk}
           </button>
         </section>
       )}
 
       {state.safetyAccepted &&
-        (circuit ? (
-          <Circuit {...props} />
+        (showEasy ? (
+          <>
+            <Light {...props} plan={{ type: 'mobility', key: 'mobility' }} />
+            <button type="button" className="link" onClick={() => setEasy(false)}>
+              {t.circuitInstead}
+            </button>
+          </>
+        ) : circuit ? (
+          <Circuit {...props} onEasyDay={() => setEasy(true)} />
         ) : (
           <>
             <Light {...props} plan={plan} />
             <button type="button" className="link" onClick={() => setOverride(true)}>
-              今天改做循環訓練
+              {t.circuitInstead}
             </button>
           </>
         ))}
@@ -210,11 +286,12 @@ function Today(props: ViewProps) {
 }
 
 function Week({ state, today }: ViewProps) {
+  const { t } = useI18n();
   const recent = [...state.history].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 14);
   return (
     <main>
-      <h1>本週計畫</h1>
-      <p className="why">三天循環、兩天有氧、一天活動度、一天休息。同樣的肌群隔天再練。</p>
+      <h1>{t.weekTitle}</h1>
+      <p className="why">{t.weekWhy}</p>
       <ol className="week">
         {weekDates(today).map((d) => {
           const key = dateKey(d);
@@ -223,16 +300,22 @@ function Week({ state, today }: ViewProps) {
           const isToday = key === dateKey(today);
           return (
             <li key={key} className={isToday ? 'today' : ''} aria-current={isToday ? 'date' : undefined}>
-              <b>{DAY_NAMES[d.getDay()]}</b>
-              <span>{done.some((e) => e.type === 'circuit') ? '全身循環訓練' : plan.title}</span>
-              <em>{done.length ? '完成' : isToday ? '今天' : ''}</em>
+              <b>{t.weekday(d)}</b>
+              <span>
+                {done.some((e) => e.type === 'circuit')
+                  ? t.days.circuit.title
+                  : done.length && !done.some((e) => e.type === plan.type)
+                    ? t.days[done[0].type].title
+                    : t.days[plan.key].title}
+              </span>
+              <em>{done.length ? t.complete : isToday ? t.today : ''}</em>
             </li>
           );
         })}
       </ol>
-      <h2>最近紀錄</h2>
+      <h2>{t.recent}</h2>
       {recent.length === 0 ? (
-        <p>還沒有紀錄。完成今天的計畫後會出現在這裡。</p>
+        <p>{t.noHistory}</p>
       ) : (
         <ul className="history">
           {recent.map((e) => (
@@ -240,33 +323,34 @@ function Week({ state, today }: ViewProps) {
               <span>{e.date}</span>
               <span>
                 {e.type === 'circuit'
-                  ? `循環訓練（${LEVELS[e.level ?? 'starter']?.label}）${e.minutes ?? '–'} 分鐘`
-                  : WEEK.find((p) => p.type === e.type)?.title}
+                  ? t.historyCircuit(t.levels[e.level ?? 'starter']?.label, e.minutes ?? '–')
+                  : t.days[e.type].title}
               </span>
             </li>
           ))}
         </ul>
       )}
-      <p className="fine">紀錄只存在這支手機的瀏覽器裡。清除網站資料會一併刪除。</p>
+      <p className="fine">{t.historyNote}</p>
     </main>
   );
 }
 
 function Moves() {
+  const { t, lang } = useI18n();
   const [open, setOpen] = useState<number | null>(null);
   return (
     <main>
-      <h1>17 個動作</h1>
-      <p className="why">新手先挑熟悉的幾個，姿勢穩了再加量。</p>
+      <h1>{t.movesTitle}</h1>
+      <p className="why">{t.movesWhy}</p>
       <ul className="library">
-        {MOVES.map((m) => (
+        {MOVES.map((move) => localize(move, lang)).map((m) => (
           <li key={m.id} className={`g-${m.group}`}>
             <h2>
               <button type="button" aria-expanded={open === m.id} onClick={() => setOpen(open === m.id ? null : m.id)}>
                 <span>
                   {m.id}. {m.name}
                 </span>
-                <span>{doseText(m.dose, m.unit, m.perSide)}</span>
+                <span>{dose(t, m.dose, m.unit, m.perSide)}</span>
               </button>
             </h2>
             {open === m.id && (
@@ -278,8 +362,19 @@ function Moves() {
           </li>
         ))}
       </ul>
+      <h2>{t.extraTitle}</h2>
+      <div className={`extra-move g-${EXTRA_SQUAT.group}`}>
+        <h3>{localize(EXTRA_SQUAT, lang).name}</h3>
+        <Demo move={localize(EXTRA_SQUAT, lang)} />
+        <MoveDetail move={localize(EXTRA_SQUAT, lang)} />
+      </div>
+      <h2>{t.stretchTitle}</h2>
+      <p className="targets">{t.stretchHow}</p>
+      <StretchList stretches={STRETCHES} />
       <p className="fine">
-        #10、#12、#16 的示意圖由本 App 繪製，其餘照片來自開源專案 <a href="https://github.com/yuhonas/free-exercise-db">free-exercise-db</a>。動作指導為本 App 撰寫，不能取代現場教練或醫療建議。
+        {t.creditBefore}
+        <a href="https://github.com/yuhonas/free-exercise-db">free-exercise-db</a>
+        {t.creditAfter}
       </p>
     </main>
   );
@@ -310,25 +405,34 @@ export default function App() {
     updateServiceWorker,
   } = useRegisterSW();
 
+  const { lang } = state;
+  const t = STRINGS[lang];
+  const toggle = () => update((s) => ({ ...s, lang: s.lang === 'zh' ? 'en' : 'zh' }));
+  useEffect(() => {
+    document.documentElement.lang = HTML_LANG[lang];
+    document.title = STRINGS[lang].appName;
+  }, [lang]);
+
   const inSession = route === 'session' && state.active !== null;
   const view = route === 'session' ? 'today' : route;
 
   return (
-    <>
+    <LangContext.Provider value={{ lang, toggle }}>
       {saveFailed && (
         <p className="warn" role="alert">
-          這個瀏覽器無法儲存紀錄。請關閉無痕模式或清出空間。
+          {t.saveFailed}
         </p>
       )}
+      <LangToggle />
       {inSession ? (
         <Session active={state.active!} update={update} onExit={() => go('today')} />
       ) : (
         <>
           {updateReady && (
             <p className="update" role="status">
-              有新版本。
+              {t.updateReady}
               <button type="button" className="link" onClick={() => void updateServiceWorker(true)}>
-                立即更新
+                {t.updateNow}
               </button>
             </p>
           )}
@@ -336,14 +440,14 @@ export default function App() {
           {view === 'week' && <Week state={state} update={update} today={today} />}
           {view === 'moves' && <Moves />}
           <nav className="tabs">
-            {([['today', '今天'], ['week', '本週'], ['moves', '動作']] as const).map(([r, label]) => (
+            {(['today', 'week', 'moves'] as const).map((r) => (
               <a key={r} href={`#/${r}`} aria-current={view === r ? 'page' : undefined}>
-                {label}
+                {t.tabs[r]}
               </a>
             ))}
           </nav>
         </>
       )}
-    </>
+    </LangContext.Provider>
   );
 }

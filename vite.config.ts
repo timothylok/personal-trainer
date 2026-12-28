@@ -13,7 +13,7 @@ export default defineConfig({
       injectRegister: null,
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,jpg,woff2}'] },
       manifest: {
-        name: '每日訓練',
+        name: '每日訓練 Daily Workout',
         short_name: '每日訓練',
         lang: 'zh-Hant',
         display: 'standalone',

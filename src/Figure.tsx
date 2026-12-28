@@ -7,12 +7,6 @@ export type FigureName = 'punch' | 'chop' | 'rotext';
 type Point = [number, number];
 type Pose = Record<string, Point>;
 
-export const FIGURE_POSES: Record<FigureName, string[]> = {
-  punch: ['起點', '轉髖出拳'],
-  chop: ['起點：髖旁', '終點：對側肩上'],
-  rotext: ['趴平', '抬起胸口', '向一側轉'],
-};
-
 const KEYS: Record<FigureName, Pose[]> = {
   // Side view, facing right. The near (punching) side is also the rear leg.
   punch: [
@@ -118,7 +112,7 @@ function Chop({ p }: { p: Pose }) {
   );
 }
 
-function RotationalExtension({ p }: { p: Pose }) {
+function RotationalExtension({ p, labels }: { p: Pose; labels: [string, string] }) {
   const [cx, cy] = p.chest;
   const rad = (p.tilt[0] * Math.PI) / 180;
   // Points along and above the shoulder line, which rolls as the chest turns.
@@ -139,19 +133,19 @@ function RotationalExtension({ p }: { p: Pose }) {
       <Limb points={[at(24), at(44, -2), at(13, 14)]} width={9} />
       <Limb points={[at(-24), at(24)]} width={17} />
       <Dot at={at(0, 17)} r={12} />
-      <text x="96" y="185">側面</text>
-      <text x="250" y="185">從頭頂看</text>
+      <text x="96" y="185">{labels[0]}</text>
+      <text x="250" y="185">{labels[1]}</text>
     </>
   );
 }
 
-export function Figure({ name, t }: { name: FigureName; t: number }) {
+export function Figure({ name, t, labels }: { name: FigureName; t: number; labels: [string, string] }) {
   const pose = blend(KEYS[name], t);
   return (
     <svg className="figure" viewBox="0 0 300 200" aria-hidden="true">
       {name === 'punch' && <Punch p={pose} />}
       {name === 'chop' && <Chop p={pose} />}
-      {name === 'rotext' && <RotationalExtension p={pose} />}
+      {name === 'rotext' && <RotationalExtension p={pose} labels={labels} />}
     </svg>
   );
 }

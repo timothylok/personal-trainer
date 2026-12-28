@@ -7,8 +7,8 @@ import { preview } from 'vite';
 
 const external = process.env.BASE_URL;
 const part = process.argv[2];
-assert.ok(['daily', 'full'].includes(part), 'usage: run.mjs daily|full');
-const port = part === 'daily' ? 4317 : 4318;
+assert.ok(['daily', 'full', 'en'].includes(part), 'usage: run.mjs daily|full|en');
+const port = { daily: 4317, full: 4318, en: 4319 }[part];
 const server = external ? null : await preview({ preview: { port, strictPort: true } });
 const base = external ?? `http://localhost:${port}`;
 await mkdir('e2e/shots', { recursive: true });
@@ -24,10 +24,66 @@ const button = (name) => page.getByRole('button', { name, exact: true });
 const noSideScroll = async () =>
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'sideways scroll');
 
+async function english() {
+  const noChinese = async (screen) => {
+    const text = await page.evaluate(() => {
+      const body = document.body.cloneNode(true);
+      body.querySelector('.topbar')?.remove();
+      const labels = [...body.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label'));
+      return [document.title, body.textContent, ...labels].join(' ');
+    });
+    assert.equal(text.match(/[\u3400-\u9fff]+/)?.[0], undefined, `Chinese left on ${screen}`);
+    await noSideScroll();
+  };
+  await button('English').click();
+  await noChinese('safety');
+  await button('I understand').click();
+  await noChinese('today');
+  await shot('en-1-today');
+  await page.getByRole('link', { name: 'Moves' }).click();
+  for (const h of await page.locator('.library h2 button').all()) {
+    await h.click();
+    await noChinese('moves');
+  }
+  await page.getByRole('link', { name: 'Today' }).click();
+  await page.getByRole('checkbox').check();
+  await button('Start workout').click();
+  await noChinese('feel');
+  await button('Tired').click();
+  await noChinese('tired');
+  await button('Keep my level').click();
+  for (let i = 0; !(await page.getByRole('heading', { name: 'Workout done' }).count()); i++) {
+    assert.ok(i < 30, 'never reached the end');
+    await noChinese(`step ${i}`);
+    if (i === 5) await shot('en-2-move');
+    await button('Done, next').click();
+  }
+  await noChinese('finish');
+  await button('Just right').click();
+  await page.getByRole('link', { name: 'Week' }).click();
+  await noChinese('week');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await noSideScroll();
+  await shot('en-3-week-small');
+
+  // The choice survives a reload, and switching back works mid-session.
+  await page.reload();
+  await page.getByRole('heading', { name: 'This week' }).waitFor();
+  await page.getByRole('link', { name: 'Today' }).click();
+  await button('Do it again').click();
+  await button('Normal').click();
+  await button('中文').click();
+  await button('完成，下一個').waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'zh-Hant');
+}
+
 try {
   // A Monday, so today is a circuit day.
   await page.clock.install({ time: new Date('2027-01-04T07:00:00') });
   await page.goto(base);
+  if (part === 'en') {
+    await english();
+  } else {
   if (part === 'daily') await shot('1-safety');
   await button('我了解了').click();
   await noSideScroll();
@@ -36,6 +92,8 @@ try {
   await shot('2-today');
 
   await button('開始訓練').click();
+  await shot('3a-feel');
+  await button('普通').click();
   await button('開始計時').click();
   await page.clock.runFor(91_000);
   await page.getByText('時間到。').waitFor();
@@ -57,8 +115,15 @@ try {
   await button('繼續訓練').click();
   await page.getByRole('heading', { name: '彈力帶壺鈴彎舉' }).waitFor();
 
-  // 9 moves + 4 cool-down drills.
-  for (let i = 0; i < 13; i++) await button('完成，下一個').click();
+  // 9 moves, then the walk and stretches.
+  for (let i = 0; i < 9; i++) await button('完成，下一個').click();
+  await page.getByRole('heading', { name: '慢走緩和' }).waitFor();
+  await button('完成，下一個').click();
+  await page.locator('.stretch-photo').waitFor();
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0));
+  await noSideScroll();
+  await shot('3c-stretch');
+  await button('跳過收操').click();
   await page.getByRole('heading', { name: '做完了' }).waitFor();
   await button('剛剛好').click();
   await page.getByText('今天的循環訓練完成了。').waitFor();
@@ -75,7 +140,15 @@ try {
   } else {
   // Full level: the rest screen appears between rounds and counts down by itself.
   await page.getByRole('radio', { name: '完整' }).check();
+  // Tired on the full level: one step down for today, saved choice untouched.
   await button('開始訓練').click();
+  await button('很累').click();
+  await button('今天改做標準').click();
+  await button('暫停離開').click();
+  await page.getByText(/^標準：/).waitFor();
+  await button('從頭開始').click();
+  await button('確定清除進度，重新開始').click();
+  await button('精神很好').click();
   for (let i = 0; i < 22; i++) await button('完成，下一個').click();
   await page.getByRole('heading', { name: '休息一下' }).waitFor();
   await page.clock.runFor(30_000);
@@ -103,10 +176,25 @@ try {
   await other.screenshot({ path: 'e2e/shots/8-cardio.png' });
   await other.getByRole('button', { name: '今天改做循環訓練' }).click();
   await other.getByRole('button', { name: '開始訓練' }).click();
-  for (let i = 0; i < 18; i++) await other.getByRole('button', { name: '完成，下一個' }).click();
+  await other.getByRole('button', { name: '普通' }).click();
+  for (let i = 0; i < 14; i++) await other.getByRole('button', { name: '完成，下一個' }).click();
+  await other.getByRole('button', { name: '跳過收操' }).click();
   await other.getByRole('button', { name: '很輕鬆' }).click();
   await other.getByText('今天的循環訓練完成了。').waitFor();
   await tuesday.close();
+
+  // Tired on the starter level: an easy mobility day that survives a reload and shows in the week.
+  const tired = await browser.newContext({ ...devices['iPhone 13'], locale: 'zh-TW' });
+  const rest = await tired.newPage();
+  rest.setDefaultTimeout(4000);
+  await rest.clock.install({ time: new Date('2027-01-04T07:00:00') });
+  await rest.goto(base);
+  for (const name of ['我了解了', '開始訓練', '很累', '改做活動度與恢復', '標記完成']) await rest.getByRole('button', { name, exact: true }).click();
+  await rest.reload();
+  await rest.getByRole('heading', { name: '活動度與恢復' }).waitFor();
+  await rest.getByRole('link', { name: '本週' }).click();
+  await rest.locator('.week li.today', { hasText: '活動度與恢復' }).waitFor();
+  await tired.close();
 
   if (!external) {
     await page.evaluate(() => navigator.serviceWorker.ready);
@@ -114,6 +202,7 @@ try {
     await context.setOffline(true);
     await page.reload();
     await page.getByRole('heading', { level: 1 }).waitFor();
+  }
   }
   }
   assert.deepEqual(problems, []);

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Move } from './data/exercises';
-import { GROUP_LABEL } from './data/exercises';
-import { Figure, FIGURE_POSES, type FigureName } from './Figure';
+import { Figure, type FigureName } from './Figure';
+import { useI18n } from './i18n';
 
 /** Alternates the photos in movement order so they read as the exercise; a lone photo stays still. */
 export function Demo({ move }: { move: Move }) {
@@ -12,7 +12,8 @@ const prefersStill = () => window.matchMedia('(prefers-reduced-motion: reduce)')
 
 /** Moves smoothly from the first pose to the last and back; tapping steps through the key poses. */
 function DrawnDemo({ move, figure }: { move: Move; figure: FigureName }) {
-  const poses = FIGURE_POSES[figure];
+  const { t: text } = useI18n();
+  const poses = text.poses[figure];
   const last = poses.length - 1;
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(() => !prefersStill());
@@ -43,15 +44,15 @@ function DrawnDemo({ move, figure }: { move: Move; figure: FigureName }) {
           setPlaying(false);
           setT(((playing ? 0 : nearest + 1) % poses.length) / last);
         }}
-        aria-label={`${move.name}動作示意圖，目前：${poses[nearest]}。點一下看下一個姿勢`}
+        aria-label={text.drawnLabel(move.name, poses[nearest])}
       >
-        <Figure name={figure} t={t} />
+        <Figure name={figure} t={t} labels={[text.sideView, text.headView]} />
         <span className="pose">{poses[nearest]}</span>
       </button>
       <figcaption>
         <span>{move.photoNote}</span>
         <button type="button" className="link" onClick={() => setPlaying((p) => !p)}>
-          {playing ? '停止動畫' : '播放動畫'}
+          {playing ? text.stop : text.play}
         </button>
       </figcaption>
     </figure>
@@ -59,6 +60,7 @@ function DrawnDemo({ move, figure }: { move: Move; figure: FigureName }) {
 }
 
 function PhotoDemo({ move }: { move: Move }) {
+  const { t: text } = useI18n();
   const frames = move.frames.map((f) => `/moves/${f}.jpg`);
   const [frame, setFrame] = useState(0);
   const animated = frames.length > 1;
@@ -80,17 +82,17 @@ function PhotoDemo({ move }: { move: Move }) {
           setPlaying(false);
           setFrame((f) => (f + 1) % frames.length);
         }}
-        aria-label={animated ? `${move.name}示範照片，點一下看下一格` : `${move.name}示範照片`}
+        aria-label={animated ? text.photoLabelAnimated(move.name) : text.photoLabel(move.name)}
       >
         {frames.map((src, i) => (
           <img key={src} src={src} alt="" className={i === frame % frames.length ? 'on' : ''} />
         ))}
       </button>
       <figcaption>
-        <span>{move.photoNote ?? '示範照片'}</span>
+        <span>{move.photoNote ?? text.photoCaption}</span>
         {animated && (
           <button type="button" className="link" onClick={() => setPlaying((p) => !p)}>
-            {playing ? '停止動畫' : '播放動畫'}
+            {playing ? text.stop : text.play}
           </button>
         )}
       </figcaption>
@@ -99,13 +101,15 @@ function PhotoDemo({ move }: { move: Move }) {
 }
 
 export function MoveDetail({ move, starter = false }: { move: Move; starter?: boolean }) {
+  const { t } = useI18n();
   return (
     <>
       {move.setup && <p className="setup">{move.setup}</p>}
       {starter && (
         <p className="easier">
-          <b>先從簡易版開始：</b>
-          {move.easier}。
+          <b>{t.easierFirst}</b>
+          {move.easier}
+          {t.sentenceEnd}
         </p>
       )}
       <ol className="cues">
@@ -114,19 +118,19 @@ export function MoveDetail({ move, starter = false }: { move: Move; starter?: bo
         ))}
       </ol>
       <dl className="notes">
-        <dt>避免</dt>
+        <dt>{t.avoid}</dt>
         <dd>{move.avoid}</dd>
         {!starter && (
           <>
-            <dt>簡易版</dt>
+            <dt>{t.easier}</dt>
             <dd>{move.easier}</dd>
           </>
         )}
-        <dt>練到</dt>
+        <dt>{t.muscles}</dt>
         <dd>
-          {move.muscles}（{GROUP_LABEL[move.group]}）
+          {t.musclesValue(move.muscles, t.groups[move.group])}
         </dd>
-        <dt>器材</dt>
+        <dt>{t.gear}</dt>
         <dd>{move.gear}</dd>
       </dl>
     </>
@@ -144,4 +148,13 @@ export function BandStrip({ moves, done = -1 }: { moves: Move[]; done?: number }
   );
 }
 
-export const doseText = (dose: string, unit: string, perSide: boolean) => `${perSide ? '每邊 ' : ''}${dose} ${unit}`;
+export function LangToggle() {
+  const { lang, toggle, t } = useI18n();
+  return (
+    <div className="topbar">
+      <button type="button" lang={lang === 'zh' ? 'en' : 'zh-Hant'} onClick={toggle}>
+        {t.switchTo}
+      </button>
+    </div>
+  );
+}

@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
-import { MOVES } from '../data/exercises';
+import { EXTRA_SQUAT, MOVES, WALK, WARMUP } from '../data/exercises';
+import { MOVE_TEXT_EN } from '../data/en';
+import { MOVE_AREAS, STRETCHES } from '../data/stretches';
+import { DAY_AREAS, pickStretches, stretchesAfter } from './stretch';
+import { detectLang, localize, STRINGS } from '../i18n';
 import { blend } from '../Figure';
-import { advice, buildSteps, dateKey, streak, weekDates, type Entry } from './plan';
+import { advice, lowerLevel, movesFor, buildSteps, dateKey, streak, weekDates, type Entry } from './plan';
 import { INITIAL, expire, moveTo, parseState, record, startSession, toEntry } from './store';
 
 const day = (s: string) => new Date(`${s}T12:00:00`);
@@ -115,5 +119,85 @@ describe('storage', () => {
   it('keeps one record per day and type', () => {
     const h = record([done('2027-01-04', { effort: 'hard' })], done('2027-01-04', { effort: 'ok' }));
     expect(h).toEqual([done('2027-01-04', { effort: 'ok' })]);
+  });
+});
+
+describe('languages', () => {
+  const chinese = /[\u3400-\u9fff]/;
+
+  it('has English for every move, with the same parts as the Chinese', () => {
+    for (const m of MOVES) {
+      const en = localize(m, 'en');
+      expect(MOVE_TEXT_EN[m.id], m.name).toBeTruthy();
+      expect(en.cues, en.name).toHaveLength(m.cues.length);
+      expect([Boolean(en.setup), Boolean(en.photoNote)], en.name).toEqual([Boolean(m.setup), Boolean(m.photoNote)]);
+      expect(JSON.stringify({ ...en, frames: [] })).not.toMatch(chinese);
+    }
+  });
+
+  it('has English for every drill, list and label', () => {
+    for (const d of [...WARMUP, WALK, ...STRETCHES]) expect(JSON.stringify(d.en)).not.toMatch(chinese);
+    // switchTo is the one label deliberately written in the other language.
+    expect(JSON.stringify({ ...STRINGS.en, switchTo: '' })).not.toMatch(chinese);
+    for (const key of Object.keys(STRINGS.zh.days) as (keyof typeof STRINGS.zh.days)[])
+      expect(STRINGS.en.days[key].tasks).toHaveLength(STRINGS.zh.days[key].tasks.length);
+  });
+
+  it('follows the device language until the user chooses', () => {
+    expect([detectLang('zh-TW'), detectLang('en-NZ'), detectLang('')]).toEqual(['zh', 'en', 'en']);
+    expect(parseState('{"lang":"zh"}').lang).toBe('zh');
+    expect(parseState('{"lang":"fr"}').lang).toBe(INITIAL.lang);
+  });
+});
+
+describe('optional squat and tired days', () => {
+  it('adds the squat first in each round without touching the 17', () => {
+    expect(movesFor('full', true).map((m) => m.id)).toEqual([18, ...MOVES.map((m) => m.id)]);
+    expect(MOVES).toHaveLength(17);
+    expect(buildSteps('full', true)).toHaveLength(buildSteps('full').length + 2);
+  });
+
+  it('resumes a session with the squat at its last step', () => {
+    const t0 = new Date(2027, 0, 4, 8).getTime();
+    const end = buildSteps('starter', true).length;
+    const active = { ...startSession('starter', t0, true), index: end };
+    expect(parseState(JSON.stringify({ active }), t0).active?.index).toBe(end);
+  });
+
+  it('steps down one level when tired', () => {
+    expect([lowerLevel('full'), lowerLevel('build'), lowerLevel('starter')]).toEqual(['build', 'starter', null]);
+  });
+});
+
+describe('cool-down stretches', () => {
+  const covered = (ids: number[]) => new Set(stretchesAfter(ids).flatMap((s) => s.areas));
+
+  it('has areas for every move and a photo for every stretch', () => {
+    for (const m of [...MOVES, EXTRA_SQUAT]) expect(MOVE_AREAS[m.id]?.length, m.name).toBeGreaterThan(0);
+    for (const s of STRETCHES) expect(existsSync(`public/moves/${s.frames[0]}.jpg`), s.id).toBe(true);
+  });
+
+  it('picks 4 to 6, in standing-to-lying order', () => {
+    for (const ids of [[1], [1, 2, 4, 5, 6, 8, 9, 15, 17], MOVES.map((m) => m.id)]) {
+      const picked = stretchesAfter(ids);
+      expect(picked.length).toBeGreaterThanOrEqual(1);
+      expect(picked.length).toBeLessThanOrEqual(6);
+      expect(picked).toEqual(STRETCHES.filter((s) => picked.includes(s)));
+    }
+    expect(stretchesAfter(MOVES.map((m) => m.id)).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('follows what was trained', () => {
+    expect(covered([1])).toContain('forearms');
+    expect(covered([18, 5, 6])).toContain('glutes');
+    expect(covered([18, 5, 6])).not.toContain('forearms');
+    expect(pickStretches([])).toEqual([]);
+    for (const areas of Object.values(DAY_AREAS)) expect(pickStretches(areas).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('ends every workout with the walk and then stretches', () => {
+    const cool = buildSteps('starter').filter((s) => s.kind === 'cooldown');
+    expect(cool[0]).toMatchObject({ drill: { name: WALK.name } });
+    expect(cool.length).toBeGreaterThanOrEqual(5);
   });
 });

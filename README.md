@@ -1,13 +1,18 @@
 # 每日訓練 (Daily workout)
 
-Mobile-first PWA that coaches a 17-move kettlebell and resistance-band circuit, in Traditional Chinese.
+Mobile-first PWA that coaches a 17-move kettlebell and resistance-band circuit, in Traditional Chinese or English.
 React, TypeScript and Vite. No backend: progress stays in the browser's `localStorage`.
 
 ## What it does
 
+- **中文 / English**: a button at the top of every screen switches language. The first visit follows the device language.
 - **今天**: the day's plan. Circuit on Mon/Wed/Fri, cardio Tue, mobility Thu, outdoor activity Sat, rest Sun.
 - **Guided session**: warm-up, moves one at a time with photos and cues, 2-minute rest between rounds, cool-down, effort rating.
 - **Three levels**: 入門 (9 moves, 1 round, fewer reps), 標準 (17 moves, 1 round), 完整 (17 moves, 2 rounds).
+- **Daily check**: before each circuit it asks how you feel. Tired drops one level for that day, or offers an easy mobility day on 入門.
+- **Cool-down**: a 1-minute walk, then 4–6 stretches chosen from what you trained, with photos and timers. It can be skipped.
+  Other active days show suggested stretches, and all of them are listed under 動作.
+- **Optional goblet squat**: an extra move you can switch on; the original 17 stay unchanged (see `ordering.md` for why it goes first).
 - **Coaching**: one hard session suggests a step down; two easy ones in a row suggest a step up.
 - **本週 / 動作**: week view with history, and a library of all 17 moves.
 - Works offline after the first visit and can be added to the home screen.

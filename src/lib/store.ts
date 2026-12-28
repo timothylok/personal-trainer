@@ -1,9 +1,12 @@
 import { useCallback, useState } from 'react';
+import { detectLang, type Lang } from '../i18n';
 import { buildSteps, dateKey, LEVELS, type Effort, type Entry, type Level } from './plan';
 
 export interface Active {
   date: string;
   level: Level;
+  /** Whether this session includes the optional squat; step positions depend on it. */
+  squat?: boolean;
   index: number;
   /** Last tap, used to expire an abandoned session. */
   lastAt: number;
@@ -14,6 +17,8 @@ export interface Active {
 }
 
 export interface State {
+  lang: Lang;
+  squat: boolean;
   level: Level;
   safetyAccepted: boolean;
   history: Entry[];
@@ -21,7 +26,7 @@ export interface State {
 }
 
 const KEY = 'daily-routine:v1';
-export const INITIAL: State = { level: 'starter', safetyAccepted: false, history: [], active: null };
+export const INITIAL: State = { lang: detectLang(), squat: false, level: 'starter', safetyAccepted: false, history: [], active: null };
 
 const isLevel = (v: unknown): v is Level => typeof v === 'string' && Object.hasOwn(LEVELS, v);
 const EFFORTS: Effort[] = ['easy', 'ok', 'hard'];
@@ -29,12 +34,12 @@ const EFFORTS: Effort[] = ['easy', 'ok', 'hard'];
 const EXPIRES_MS = 6 * 60 * 60 * 1000;
 const MAX_GAP_MS = 5 * 60 * 1000;
 
-export function startSession(level: Level, now = Date.now()): Active {
-  return { date: dateKey(new Date(now)), level, index: 0, lastAt: now, activeMs: 0 };
+export function startSession(level: Level, now = Date.now(), squat = false): Active {
+  return { date: dateKey(new Date(now)), level, squat, index: 0, lastAt: now, activeMs: 0 };
 }
 
 export function moveTo(a: Active, index: number, now = Date.now()): Active {
-  const step = buildSteps(a.level)[index];
+  const step = buildSteps(a.level, a.squat)[index];
   return {
     ...a,
     index,
@@ -53,7 +58,7 @@ export function toEntry(a: Active, effort?: Effort): Entry {
 export function expire(s: State, now = Date.now()): State {
   const a = s.active;
   if (!a || now - a.lastAt < EXPIRES_MS) return s;
-  const finished = a.index >= buildSteps(a.level).length;
+  const finished = a.index >= buildSteps(a.level, a.squat).length;
   return { ...s, active: null, history: finished ? record(s.history, toEntry(a)) : s.history };
 }
 
@@ -72,11 +77,12 @@ export function parseState(raw: string | null, now = Date.now()): State {
     const a = v.active;
     const active: Active | null =
       a && /^\d{4}-\d{2}-\d{2}$/.test(a.date) && isLevel(a.level) && Number.isInteger(a.index) && a.index >= 0 &&
-      a.index <= buildSteps(a.level).length && Number.isFinite(a.lastAt) && Number.isFinite(a.activeMs)
+      a.index <= buildSteps(a.level, a.squat === true).length && Number.isFinite(a.lastAt) && Number.isFinite(a.activeMs)
         ? a
         : null;
+    const lang: Lang = v.lang === 'zh' || v.lang === 'en' ? v.lang : INITIAL.lang;
     return expire(
-      { level: isLevel(v.level) ? v.level : 'starter', safetyAccepted: v.safetyAccepted === true, history, active },
+      { lang, squat: v.squat === true, level: isLevel(v.level) ? v.level : 'starter', safetyAccepted: v.safetyAccepted === true, history, active },
       now,
     );
   } catch {

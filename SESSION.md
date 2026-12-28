@@ -16,6 +16,15 @@
 
 **2026-12-29, later:** #10, #12 and #16 now use drawn animations (`src/Figure.tsx`), at the user's request, instead of mismatched photos. 18 unit tests and e2e pass. Drawings not checked by a trainer.
 
+**2026-12-29, language switch:** all interface and coaching text is now in Traditional Chinese and English. 21 unit tests and three e2e parts pass.
+
+**2026-12-29, feel check and squat:** added a pre-circuit "how do you feel" question, an optional goblet squat and `ordering.md`
+(the original order is kept). 24 unit tests and three e2e parts pass.
+
+**2026-12-29, cool-down and research:** workouts now end with stretches matched to the moves (plan approved by the user).
+Ordering rules were checked against research (`research/`): evidence is mostly weak, so the original order stays.
+28 unit tests, three e2e parts and an axe scan of eight screens pass.
+
 **Open**
 - Photo rights before any public release.
 - 4 moderate `npm audit` advisories in the build-time PWA plugin's dependencies; the offered fix is a downgrade to plugin 1.1.0.
