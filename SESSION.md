@@ -19,6 +19,6 @@
 **Open**
 - Photo rights before any public release.
 - 4 moderate `npm audit` advisories in the build-time PWA plugin's dependencies; the offered fix is a downgrade to plugin 1.1.0.
-- The folder is not a git repository yet.
+- Code is on GitHub (timothylok/personal-trainer, public). Exercise photos are not committed.
 
 **Next:** user feedback, fixes, then deploy to Vercel only when the user says so.
