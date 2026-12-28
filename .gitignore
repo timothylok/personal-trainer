@@ -1,0 +1,8 @@
+node_modules
+dist
+.vercel
+e2e/shots
+.env*
+.claude/
+# Downloaded by scripts/fetch-images.mjs; reuse rights unclear.
+public/moves/

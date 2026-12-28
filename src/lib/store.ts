@@ -1,0 +1,115 @@
+import { useCallback, useState } from 'react';
+import { buildSteps, dateKey, LEVELS, type Effort, type Entry, type Level } from './plan';
+
+export interface Active {
+  date: string;
+  level: Level;
+  index: number;
+  /** Last tap, used to expire an abandoned session. */
+  lastAt: number;
+  /** Time actually spent training; long pauses are not counted. */
+  activeMs: number;
+  /** Clock time the current rest ends, so a reload does not restart it. */
+  restEndsAt?: number;
+}
+
+export interface State {
+  level: Level;
+  safetyAccepted: boolean;
+  history: Entry[];
+  active: Active | null;
+}
+
+const KEY = 'daily-routine:v1';
+export const INITIAL: State = { level: 'starter', safetyAccepted: false, history: [], active: null };
+
+const isLevel = (v: unknown): v is Level => typeof v === 'string' && Object.hasOwn(LEVELS, v);
+const EFFORTS: Effort[] = ['easy', 'ok', 'hard'];
+
+const EXPIRES_MS = 6 * 60 * 60 * 1000;
+const MAX_GAP_MS = 5 * 60 * 1000;
+
+export function startSession(level: Level, now = Date.now()): Active {
+  return { date: dateKey(new Date(now)), level, index: 0, lastAt: now, activeMs: 0 };
+}
+
+export function moveTo(a: Active, index: number, now = Date.now()): Active {
+  const step = buildSteps(a.level)[index];
+  return {
+    ...a,
+    index,
+    lastAt: now,
+    activeMs: a.activeMs + Math.min(MAX_GAP_MS, Math.max(0, now - a.lastAt)),
+    restEndsAt: step?.kind === 'rest' ? now + step.seconds * 1000 : undefined,
+  };
+}
+
+/** The record belongs to the day the session began, even past midnight. */
+export function toEntry(a: Active, effort?: Effort): Entry {
+  return { date: a.date, type: 'circuit', level: a.level, minutes: Math.max(1, Math.round(a.activeMs / 60000)), effort };
+}
+
+/** Drops a session left alone for hours, but keeps the workout if only the effort question was missing. */
+export function expire(s: State, now = Date.now()): State {
+  const a = s.active;
+  if (!a || now - a.lastAt < EXPIRES_MS) return s;
+  const finished = a.index >= buildSteps(a.level).length;
+  return { ...s, active: null, history: finished ? record(s.history, toEntry(a)) : s.history };
+}
+
+/** Accepts whatever is in storage and keeps only the parts that are well formed. */
+export function parseState(raw: string | null, now = Date.now()): State {
+  try {
+    const v = JSON.parse(raw ?? 'null');
+    if (!v || typeof v !== 'object') return INITIAL;
+    const history: Entry[] = Array.isArray(v.history)
+      ? v.history.filter(
+          (e: Entry) =>
+            e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && ['circuit', 'cardio', 'mobility', 'rest'].includes(e.type) &&
+            (e.effort === undefined || EFFORTS.includes(e.effort)),
+        )
+      : [];
+    const a = v.active;
+    const active: Active | null =
+      a && /^\d{4}-\d{2}-\d{2}$/.test(a.date) && isLevel(a.level) && Number.isInteger(a.index) && a.index >= 0 &&
+      a.index <= buildSteps(a.level).length && Number.isFinite(a.lastAt) && Number.isFinite(a.activeMs)
+        ? a
+        : null;
+    return expire(
+      { level: isLevel(v.level) ? v.level : 'starter', safetyAccepted: v.safetyAccepted === true, history, active },
+      now,
+    );
+  } catch {
+    return INITIAL;
+  }
+}
+
+/** One entry per day and type: redoing a day replaces the earlier record. */
+export function record(history: Entry[], entry: Entry): Entry[] {
+  return history.filter((e) => !(e.date === entry.date && e.type === entry.type)).concat(entry);
+}
+
+function read(): string | null {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function useStore() {
+  const [state, setState] = useState<State>(() => parseState(read()));
+  const [saveFailed, setSaveFailed] = useState(false);
+  const update = useCallback((fn: (s: State) => State) => {
+    setState((s) => {
+      const next = fn(s);
+      try {
+        localStorage.setItem(KEY, JSON.stringify(next));
+      } catch {
+        setSaveFailed(true);
+      }
+      return next;
+    });
+  }, []);
+  return { state, update, saveFailed };
+}
