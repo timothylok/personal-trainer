@@ -19,6 +19,13 @@ for (const other of [rules.authenticatedContext('bob'), rules.unauthenticatedCon
   await assertFails(setDoc(doc(other.firestore(), 'users/ann'), { history: {} }));
 }
 await assertFails(setDoc(mine, { history: {}, extra: 1 }));
+await assertSucceeds(setDoc(mine, { deletedAt: 5 }));
+await assertFails(setDoc(mine, { deletedAt: 'x' }));
+await assertFails(setDoc(mine, { history: {} })); // removes the marker
+await assertFails(setDoc(mine, { history: { a: 1 } }, { merge: true })); // what an old app version sends
+await assertSucceeds(setDoc(mine, { history: { a: 1 }, resumed: 5 }, { merge: true }));
+await assertSucceeds(setDoc(mine, { deletedAt: 6 }));
+await assertFails(setDoc(mine, { history: { a: 1 }, resumed: 5 }, { merge: true }));
 await assertFails(setDoc(doc(rules.authenticatedContext('ann').firestore(), 'other/ann'), {}));
 await rules.clearFirestore();
 await rules.cleanup();
@@ -48,6 +55,7 @@ const problems = [];
 async function device(history = []) {
   const context = await browser.newContext({ ...devices['iPhone 13'], locale: 'en-US', serviceWorkers: 'block' });
   await context.addInitScript((h) => {
+    if (!location.host) return; // about:blank has no storage
     if (!localStorage.getItem('daily-routine:v1'))
       localStorage.setItem('daily-routine:v1', JSON.stringify({ lang: 'en', safetyAccepted: true, level: 'starter', history: h, active: null }));
   }, history);
@@ -167,6 +175,33 @@ assert.equal((await saved(laptop.page)).history.length, 4);
 await laptop.page.setViewportSize({ width: 320, height: 568 });
 assert.equal(await laptop.page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'sideways scroll');
 console.log('accounts passed');
+
+// Deleting: a device that was closed at the time must neither upload it all again nor lose its own history.
+await synced(phone.page);
+const stored = async () => {
+  const url = 'http://127.0.0.1:8080/v1/projects/demo-ptapp/databases/(default)/documents/users';
+  const { documents = [] } = await (await fetch(url, { headers: { Authorization: 'Bearer owner' } })).json();
+  return documents.map((d) => Object.keys(d.fields ?? {}).sort().join('+'));
+};
+const gone = (page) => page.getByText('Cloud data deleted. History on this device is still here.').waitFor();
+await laptop.page.setViewportSize(devices['iPhone 13'].viewport);
+await laptop.page.goto('about:blank');
+await button(phone.page, 'Delete my cloud data').click();
+await phone.page.screenshot({ path: 'e2e/shots/sync-3-delete.png', fullPage: true });
+await button(phone.page, 'Delete for good').click();
+await gone(phone.page);
+assert.equal(await rows(phone.page).count(), 4);
+await laptop.page.goto('http://localhost:4320/#/week');
+await gone(laptop.page);
+assert.equal(await rows(laptop.page).count(), 4);
+await phone.page.waitForTimeout(1500);
+assert.ok((await stored()).includes('deletedAt'), `not deleted, or uploaded again: ${await stored()}`);
+// Signing in again on purpose starts over from this device.
+await signIn(laptop.page, true);
+await synced(laptop.page);
+assert.equal(await rows(laptop.page).count(), 4);
+assert.ok((await stored()).some((f) => f.startsWith('deletedAt+history')), `not uploaded: ${await stored()}`);
+console.log('deletion passed');
 
 assert.deepEqual(problems, []);
 await browser.close();

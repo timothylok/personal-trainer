@@ -8,6 +8,8 @@ export type CloudSettings = Partial<Record<SettingKey, { value: State[SettingKey
 export interface CloudDoc {
   history?: Record<string, Entry>;
   settings?: CloudSettings;
+  /** Set when the owner deleted their data; devices that synced before must not upload it again. */
+  deletedAt?: number;
 }
 
 export const entryKey = (e: Entry) => `${e.date}_${e.type}`;
@@ -39,6 +41,9 @@ export function newerThan(cloud: CloudDoc | undefined, mine: CloudDoc): CloudDoc
     ...(settings.length && { settings: Object.fromEntries(settings) as CloudSettings }),
   };
 }
+
+/** True if the data was deleted after this device last heard of a deletion. */
+export const wasDeleted = (cloud: CloudDoc | undefined, seen = 0) => (cloud?.deletedAt ?? 0) > seen;
 
 /** Settings never changed by the user have time 0 and are not sent. */
 const toCloud = (s: State): CloudDoc => ({

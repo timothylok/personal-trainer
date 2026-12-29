@@ -3,11 +3,21 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // One document per account, readable and writable only by that account.
     match /users/{uid} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['history', 'settings'])
-        && request.resource.data.get('history', {}) is map
-        && request.resource.data.get('settings', {}) is map;
+      function owner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function valid(d) {
+        return d.keys().hasOnly(['history', 'settings', 'deletedAt', 'resumed'])
+          && d.get('history', {}) is map
+          && d.get('settings', {}) is map
+          && d.get('deletedAt', 0) is number
+          // After a deletion, data is accepted only from an app that knows the user signed in again.
+          && (!('deletedAt' in d) || !d.keys().hasAny(['history', 'settings']) || d.get('resumed', 0) == d.deletedAt);
+      }
+      allow read: if owner();
+      allow create: if owner() && valid(request.resource.data);
+      allow update: if owner() && valid(request.resource.data)
+        && request.resource.data.get('deletedAt', 0) >= resource.data.get('deletedAt', 0);
     }
   }
 }

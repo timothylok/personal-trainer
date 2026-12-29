@@ -1,10 +1,11 @@
 import type { Move } from './exercises';
 
-export type MoveText = Pick<Move, 'name' | 'gear' | 'muscles' | 'unit' | 'cues' | 'avoid' | 'easier' | 'setup' | 'photoNote'>;
+export type MoveText = Pick<Move, 'name' | 'gear' | 'muscles' | 'unit' | 'cues' | 'avoid' | 'easier' | 'setup' | 'photoNote' | 'videoNote'>;
 
 /** English text for the moves in exercises.ts, keyed by move id. */
 export const MOVE_TEXT_EN: Record<number, MoveText> = {
   1: {
+    videoNote: 'The band is not drawn in the video: stand on it and hold its ends with the kettlebell.',
     name: 'Band + kettlebell curl', gear: 'Band, kettlebell', muscles: 'Biceps, forearms', unit: 'reps',
     setup: 'Stand on the band with both feet and hold its ends together with the kettlebell.',
     cues: ['Feet firm on the band, elbows close to your sides', 'Breathe out and curl, moving only your forearms', 'Lower slowly over 2–3 seconds'],
@@ -17,6 +18,7 @@ export const MOVE_TEXT_EN: Record<number, MoveText> = {
     avoid: 'Shrugging or pushing your belly forward', easier: 'Hold the band wider for less tension', photoNote: undefined,
   },
   3: {
+    videoNote: 'The band is not drawn in the video: step on one end with the weighted-side foot and hold the other with the kettlebell.',
     name: 'Band + kettlebell side bend', gear: 'Band, kettlebell', muscles: 'Obliques, lower back', unit: 'reps',
     setup: 'Step on one end of the band with the foot on the weighted side and hold it with the kettlebell.',
     cues: ['Hold the weight in one hand and stand tall', 'Bend straight to the side, as if between two panes of glass', 'Pull back up with the opposite side of your waist'],

@@ -1,15 +1,77 @@
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Move } from './data/exercises';
 import { Figure, type FigureName } from './Figure';
 import { useI18n } from './i18n';
 
 /** Alternates the photos in movement order so they read as the exercise; a lone photo stays still. */
-export function Demo({ move }: { move: Pick<Move, 'name' | 'frames' | 'figure' | 'photoNote'> }) {
+export function Demo({ move }: { move: Pick<Move, 'name' | 'frames' | 'figure' | 'photoNote' | 'video' | 'videoNote'> }) {
+  if (move.video) return <VideoDemo key={move.video} move={move} video={move.video} />;
+  return <StillDemo move={move} />;
+}
+
+/** The drawing or photos, for moves without a clip and when a clip cannot load. */
+function StillDemo({ move }: { move: Pick<Move, 'name' | 'frames' | 'figure' | 'photoNote'> }) {
   return move.figure ? <DrawnDemo move={move} figure={move.figure} /> : <PhotoDemo move={move} />;
 }
 
 const prefersStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * A looping, silent clip. It is fetched whole and played from memory: the offline cache cannot answer
+ * the partial requests Safari makes for video.
+ */
+function VideoDemo({ move, video }: { move: Pick<Move, 'name' | 'frames' | 'figure' | 'photoNote' | 'videoNote'>; video: string }) {
+  const { t: text } = useI18n();
+  const player = useRef<HTMLVideoElement>(null);
+  const [src, setSrc] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const [playing, setPlaying] = useState(() => !prefersStill());
+
+  useEffect(() => {
+    let url: string | undefined;
+    let gone = false;
+    fetch(`/videos/${video}.mp4`)
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((blob) => {
+        if (gone) return;
+        url = URL.createObjectURL(blob);
+        setSrc(url);
+      })
+      .catch(() => !gone && setFailed(true));
+    return () => {
+      gone = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [video]);
+
+  useEffect(() => {
+    const el = player.current;
+    if (!el || !src) return;
+    if (!playing) el.pause();
+    else el.play().catch(() => setPlaying(false));
+  }, [playing, src]);
+
+  if (failed) return <StillDemo move={move} />;
+  return (
+    <figure className="demo">
+      <button type="button" className="demo-frame video" onClick={() => setPlaying((p) => !p)} aria-label={text.videoLabel(move.name)}>
+        {src && <video ref={player} src={src} muted loop playsInline onError={() => setFailed(true)} />}
+      </button>
+      <figcaption>
+        <span>{move.videoNote}</span>
+        <button type="button" className="link" onClick={() => setPlaying((p) => !p)}>
+          {playing ? text.stop : text.play}
+        </button>
+      </figcaption>
+      <p className="credit">
+        {text.videoModel}
+        <a href="https://skfb.ly/osTu7">“Third Person Animations”</a> · Artem_Dubinin ·{' '}
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · {text.videoChanges}
+      </p>
+    </figure>
+  );
+}
 
 /** Moves smoothly from the first pose to the last and back; tapping steps through the key poses. */
 function DrawnDemo({ move, figure }: { move: Pick<Move, 'name' | 'photoNote'>; figure: FigureName }) {

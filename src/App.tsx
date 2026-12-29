@@ -303,7 +303,7 @@ function Week({ state, today, sync }: ViewProps & { sync: Sync | null }) {
   return (
     <main>
       <h1>{t.weekTitle}</h1>
-      {sync && <Account sync={sync} />}
+      {sync && <Account key={sync.email ?? 'signed-out'} sync={sync} />}
       <p className="why">{t.weekWhy}</p>
       <ol className="week">
         {weekDates(today).map((d) => {

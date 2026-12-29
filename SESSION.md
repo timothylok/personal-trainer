@@ -3,12 +3,14 @@
 ## Handoff (2026-12-30)
 
 **Where things stand**
-- Live: https://personaltrainer.timlok.si/ (also https://personal-trainer-five-lilac.vercel.app/; Vercel builds GitHub `main`; a push publishes).
-- Code and docs are committed and pushed; the last code change is `d9fad0f`.
+- Live: https://personaltrainer.timlok.si/ (the first vercel.app address no longer serves it; Vercel builds GitHub `main`; a push publishes).
+- Security fixes, move videos and `moves.md` committed and pushed on 2026-12-30.
 - After the user's redeploy the live site has the sign-in button and no console errors.
 - The user added the Vercel address to Firebase's authorized domains and reports that sign-in works on the live site.
 - The user added the custom domain (DNS at Cloudflare). Checked: page loads, photos and drawings show, Google's sign-in
   window opens, no console errors. The user then signed in and reported it synced.
+
+- The user published the new `firestore.rules` in Firebase before that push.
 
 **Next step:** user feedback. To check if not done already: sync between phone and computer, and sign-in from the
 home screen icon.
@@ -54,7 +56,20 @@ local emulators by script; the user then set up project `mypersonaltrainer-c0a10
 Checked: page loads, security policy present, all moves show their photo or drawing, no console errors. **No sign-in
 button:** the build has no `VITE_FIREBASE_*` values (see Deployment in README). Google sign-in on the live site is untested.
 
+**2026-12-30, security review:** three agents (data, live site, repository) found nothing critical or high. Medium items
+fixed: malformed records can no longer blank the app, "Delete my cloud data" with a marker other devices respect, photos
+pinned to a commit with checksums, dead Vercel links removed. A fourth agent reviewed the fixes; its findings led to
+keeping the sign-in account on deletion (deleting it changed the user's id and hid local history).
+
+**2026-12-30, videos:** `moves.md` briefs written; move 1 plays the user's `move-01.mp4` (CC BY 4.0 model, credit shown in
+the app; the clip has no band, so a note says so). Offline playback tested in Chrome, not on an iPhone.
+
+All 17 moves now play the user's clips; the user is checking them locally. Move 11 re-rendered and replaced (knee fixed). To re-render:
+moves 1 and 3 (no band); check move 8's arm extension. After replacing a clip, update or remove its `videoNote`.
+
 **Open**
+- Low security items: quota abuse by signed-in users, privacy text (phones contact Google before sign-in), history left on
+  shared devices after sign-out, safety notice skipped for a second account, tighter security policy, API key restriction.
 - Photo rights: the site is now public and serves the photos.
 - 4 moderate `npm audit` advisories in the build-time PWA plugin's dependencies; the offered fix is a downgrade to plugin 1.1.0.
 - Code is on GitHub (timothylok/personal-trainer, public). Exercise photos are not committed.

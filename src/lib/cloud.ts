@@ -4,7 +4,7 @@ import {
   connectAuthEmulator, getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut as firebaseSignOut,
 } from 'firebase/auth';
 import { connectFirestoreEmulator, doc, FieldPath, getFirestore, onSnapshot, runTransaction } from 'firebase/firestore';
-import { newerThan, type CloudDoc } from './sync';
+import { newerThan, wasDeleted, type CloudDoc } from './sync';
 
 const env = import.meta.env;
 const app = initializeApp({
@@ -50,16 +50,27 @@ export function watchDoc(uid: string, cb: (data: CloudDoc | undefined, online: b
   );
 }
 
-/** Sends what is newer than the server's current copy, one record at a time. Fails when offline. */
-export function saveDoc(uid: string, mine: CloudDoc) {
+/** Erases the history and settings. A dated marker stays behind so other devices stop instead of uploading again. */
+export function deleteData(uid: string) {
   return runTransaction(db, async (tx) => {
-    const snap = await tx.get(userDoc(uid));
-    const data = newerThan(snap.data() as CloudDoc | undefined, mine);
+    const old = (await tx.get(userDoc(uid))).data() as CloudDoc | undefined;
+    tx.set(userDoc(uid), { deletedAt: Math.max(Date.now(), (old?.deletedAt ?? 0) + 1) });
+  });
+}
+
+/** Sends what is newer than the server's current copy, one record at a time. Fails when offline. */
+export function saveDoc(uid: string, mine: CloudDoc, seenDeletion?: number) {
+  return runTransaction(db, async (tx) => {
+    const current = (await tx.get(userDoc(uid))).data() as CloudDoc | undefined;
+    const data = !wasDeleted(current, seenDeletion) && newerThan(current, mine);
     if (!data) return;
     const fields = [
       ...Object.keys(data.history ?? {}).map((k) => new FieldPath('history', k)),
       ...Object.keys(data.settings ?? {}).map((k) => new FieldPath('settings', k)),
     ];
-    tx.set(userDoc(uid), data, { mergeFields: fields });
+    // Tells the rules that the user signed in again after deleting, so writing is allowed once more.
+    const resumed = current?.deletedAt;
+    if (resumed !== undefined) fields.push(new FieldPath('resumed'));
+    tx.set(userDoc(uid), resumed === undefined ? data : { ...data, resumed }, { mergeFields: fields });
   });
 }

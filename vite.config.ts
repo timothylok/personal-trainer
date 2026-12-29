@@ -11,7 +11,7 @@ export default defineConfig({
       // The app offers the update itself, never in the middle of a workout.
       registerType: 'prompt',
       injectRegister: null,
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,jpg,woff2}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,jpg,woff2,mp4}'] },
       manifest: {
         name: '每日訓練 Daily Workout',
         short_name: '每日訓練',

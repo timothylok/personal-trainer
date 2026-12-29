@@ -33,6 +33,8 @@ export interface State {
   settingsAt: Partial<Record<SettingKey, number>>;
   /** Account this history belongs to, so it is never merged into another one. */
   syncUid?: string;
+  /** The latest cloud deletion this device knows about. Older knowledge must not upload over a newer one. */
+  seenDeletion?: number;
 }
 
 const KEY = 'daily-routine:v1';
@@ -86,11 +88,17 @@ export function expire(s: State, now = Date.now()): State {
   return { ...s, active: null, history: finished ? record(s.history, entry) : s.history };
 }
 
+const optionalCount = (v: unknown, max: number) => v === undefined || (typeof v === 'number' && v >= 0 && v <= max);
+
+/** Records come from storage and the cloud. One bad field must not be able to break the app. */
 export const isEntry = (e: unknown): e is Entry => {
   const v = e as Entry | null;
   return (
-    !!v && /^\d{4}-\d{2}-\d{2}$/.test(v.date) && ['circuit', 'cardio', 'mobility', 'rest'].includes(v.type) &&
-    (v.effort === undefined || EFFORTS.includes(v.effort))
+    !!v && typeof v.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.date) &&
+    ['circuit', 'cardio', 'mobility', 'rest'].includes(v.type) &&
+    (v.level === undefined || isLevel(v.level)) &&
+    (v.effort === undefined || EFFORTS.includes(v.effort)) &&
+    optionalCount(v.minutes, 24 * 60) && optionalCount(v.at, Number.MAX_SAFE_INTEGER)
   );
 };
 
@@ -118,7 +126,8 @@ export function parseState(raw: string | null, now = Date.now()): State {
         : SETTINGS.filter((k) => settings[k] !== INITIAL[k]).map((k) => [k, 1]),
     );
     const syncUid = typeof v.syncUid === 'string' ? v.syncUid : undefined;
-    return expire({ ...settings, safetyAccepted: v.safetyAccepted === true, history, active, settingsAt, syncUid }, now);
+    const seenDeletion = Number.isFinite(v.seenDeletion) ? v.seenDeletion : undefined;
+    return expire({ ...settings, seenDeletion, safetyAccepted: v.safetyAccepted === true, history, active, settingsAt, syncUid }, now);
   } catch {
     return INITIAL;
   }

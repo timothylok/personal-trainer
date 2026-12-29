@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry } from './plan';
 import { expire, INITIAL, parseState, record, stamp, startSession, type State } from './store';
-import { entryKey, newerThan, reconcile, switchAccount, type CloudDoc } from './sync';
+import { entryKey, newerThan, reconcile, switchAccount, wasDeleted, type CloudDoc } from './sync';
 
 const entry = (date: string, at: number, extra: Partial<Entry> = {}): Entry => ({ date, type: 'circuit', level: 'starter', minutes: 20, at, ...extra });
 const local = (extra: Partial<State> = {}): State => ({ ...INITIAL, lang: 'zh', syncUid: 'a', ...extra });
@@ -114,5 +114,28 @@ describe('saved state', () => {
     const later = entry(day, a.lastAt + 1, { effort: 'ok' });
     // index is past the end, so the workout counts as finished
     expect(expire(local({ active: a, history: [later] }), a.lastAt + 1e9).history).toEqual([later]);
+  });
+});
+
+describe('bad and deleted data', () => {
+  const bad = [
+    { date: [day], type: 'circuit' },
+    { date: day, type: 'circuit', minutes: NaN },
+    { date: day, type: 'circuit', minutes: 'ten' },
+    { date: day, type: 'circuit', level: 'huge' },
+    { date: day, type: 'circuit', at: 'now' },
+  ] as unknown as Entry[];
+
+  it('drops malformed records from the cloud and from storage, so the app recovers', () => {
+    const s = local();
+    for (const e of bad) expect(reconcile(s, { history: { x: e } }).state).toBe(s);
+    expect(parseState(JSON.stringify(local({ history: [...bad, entry('2027-01-05', 1)] }))).history).toEqual([entry('2027-01-05', 1)]);
+  });
+
+  it('knows a deletion it has not seen yet', () => {
+    expect(wasDeleted({ deletedAt: 5 })).toBe(true);
+    expect(wasDeleted({ deletedAt: 5 }, 5)).toBe(false);
+    expect(wasDeleted({ history: {} }, 0)).toBe(false);
+    expect(parseState(JSON.stringify(local({ seenDeletion: 5 }))).seenDeletion).toBe(5);
   });
 });

@@ -1,7 +1,7 @@
 # 每日訓練 (Daily workout)
 
 Mobile-first PWA that coaches a 17-move kettlebell and resistance-band circuit, in Traditional Chinese or English.
-React, TypeScript and Vite. Live at https://personaltrainer.timlok.si/ (also https://personal-trainer-five-lilac.vercel.app/)
+React, TypeScript and Vite. Live at https://personaltrainer.timlok.si/
 
 Progress is kept in the browser's `localStorage`; signing in to sync it through Firebase is optional.
 
@@ -46,7 +46,7 @@ The security policy and headers are in `vercel.json`.
 For sign-in on the live site:
 1. In Vercel, **Settings > Environment Variables:** add the four `VITE_FIREBASE_*` values from `.env.local`.
 2. **Redeploy.** The values are read when the site is built, so adding them alone changes nothing.
-3. In Firebase, **Authentication > Settings > Authorized domains:** add each address the site is served on (`personaltrainer.timlok.si` and `personal-trainer-five-lilac.vercel.app`).
+3. In Firebase, **Authentication > Settings > Authorized domains:** add `personaltrainer.timlok.si`.
 
 ## Cloud sync (optional)
 
@@ -61,7 +61,10 @@ Without a config the app has no sign-in and sends nothing anywhere. To turn sync
 
 What syncs: workout history, level, extras and language. A paused workout stays on its device. For each day and type the
 newer record wins. Signing out keeps the history on the device; a different account signing in there does not receive it.
-To erase a cloud copy, delete the document under `users` in the Firebase console.
+**Delete my cloud data** (Week tab) erases the cloud history and settings and signs every device out. A dated marker stays
+under `users`, so other devices stop instead of uploading again; the rules enforce this for old app versions too. The
+sign-in record (email) stays under Authentication, where the project owner can delete it. Do not erase data by deleting
+the document in the Firebase console: a signed-in device would upload it again.
 
 ## Photos
 
@@ -70,6 +73,16 @@ but its README warns that the images may not be. Check the rights, or replace th
 They are not stored in this repository and the MIT `LICENSE` does not cover them.
 Where a photo differs from the move, `photoNote` in `src/data/exercises.ts` says how.
 Moves 10, 12 and 16 have no suitable photo and use animations drawn for this app (`src/Figure.tsx`).
+
+## Videos
+
+A move with `video` in `src/data/exercises.ts` plays `public/videos/<video>.mp4` (3:2, silent, seamless loop) in place of
+its photos; see `moves.md` for what each clip should show. Videos are part of the offline cache, so keep them small.
+
+- `move-01.mp4` to `move-17.mp4`: built from "Third Person Animations" (https://skfb.ly/osTu7) by Artem_Dubinin,
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: reposed, animations removed, recoloured grey.
+  The app shows this credit under each video. The MIT `LICENSE` does not cover them.
+- Where a clip differs from the move, `videoNote` says how (moves 1 and 3 have no band).
 
 ## Not medical advice
 
