@@ -1,7 +1,9 @@
 # 每日訓練 (Daily workout)
 
 Mobile-first PWA that coaches a 17-move kettlebell and resistance-band circuit, in Traditional Chinese or English.
-React, TypeScript and Vite. Progress is kept in the browser's `localStorage`; signing in to sync it through Firebase is optional.
+React, TypeScript and Vite. Live at https://personaltrainer.timlok.si/ (also https://personal-trainer-five-lilac.vercel.app/)
+
+Progress is kept in the browser's `localStorage`; signing in to sync it through Firebase is optional.
 
 ## What it does
 
@@ -34,6 +36,17 @@ React, TypeScript and Vite. Progress is kept in the browser's `localStorage`; si
 
 To try it on a phone on the same Wi-Fi: `npm run preview -- --host`, then open the network address shown.
 Offline mode and keeping the screen awake need HTTPS, so they do not work over that address.
+
+## Deployment
+
+Vercel builds the GitHub repository (preset **Vite**, default build command, output `dist`), so a push to `main` deploys.
+Keep the build command as `npm run build`: its `prebuild` step downloads the photos, which are not in git.
+The security policy and headers are in `vercel.json`.
+
+For sign-in on the live site:
+1. In Vercel, **Settings > Environment Variables:** add the four `VITE_FIREBASE_*` values from `.env.local`.
+2. **Redeploy.** The values are read when the site is built, so adding them alone changes nothing.
+3. In Firebase, **Authentication > Settings > Authorized domains:** add each address the site is served on (`personaltrainer.timlok.si` and `personal-trainer-five-lilac.vercel.app`).
 
 ## Cloud sync (optional)
 

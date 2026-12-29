@@ -1,8 +1,26 @@
 # Session notes
 
+## Handoff (2026-12-30)
+
+**Where things stand**
+- Live: https://personaltrainer.timlok.si/ (also https://personal-trainer-five-lilac.vercel.app/; Vercel builds GitHub `main`; a push publishes).
+- Code and docs are committed and pushed; the last code change is `d9fad0f`.
+- After the user's redeploy the live site has the sign-in button and no console errors.
+- The user added the Vercel address to Firebase's authorized domains and reports that sign-in works on the live site.
+- The user added the custom domain (DNS at Cloudflare). Checked: page loads, photos and drawings show, Google's sign-in
+  window opens, no console errors. The user then signed in and reported it synced.
+
+**Next step:** user feedback. To check if not done already: sync between phone and computer, and sign-in from the
+home screen icon.
+
+**Untested:** sign-in from an installed home screen app, timers, sound and screen wake lock on a real phone, warm-up drills and drawings by a trainer.
+
+**Run it here:** `npm test`, `npm run build`, `npm run e2e`, and `npm run e2e:sync` for sync (needs Java).
+`.env.local` holds the Firebase values and is not in git.
+
 ## 2026-12-29
 
-**Status:** version 1 built and tested locally. Waiting for the user to test. **Not deployed; the user asked to hold off on Vercel.**
+**Status (first day):** version 1 built and tested locally. Current status is in the latest entries below.
 
 **Done**
 - Built the app from the 17-move routine, with photos from free-exercise-db.
@@ -30,11 +48,15 @@ of raising the heart rate. Based on an article the user supplied, checked in `re
 this update resume on the same move. Arm circles use a drawing (the two photos were nearly identical). 33 unit tests, three e2e parts and the axe scan pass.
 
 **2026-12-30, Firebase sync:** optional Google sign-in with Firestore sync (user chose Firebase). An independent review found data-loss cases, all fixed and covered by tests. Tested only against the
-local emulators by script; the user then set up project `mypersonaltrainer-c0a10` (config in `.env.local`), signed in and saw it sync. Sign-in button moved to the top bar. Not yet committed.
+local emulators by script; the user then set up project `mypersonaltrainer-c0a10` (config in `.env.local`), signed in and saw it sync. Sign-in button moved to the top bar. Committed and pushed (`d9fad0f`).
+
+**2026-12-30, first deployment:** the user created the Vercel project: https://personal-trainer-five-lilac.vercel.app/.
+Checked: page loads, security policy present, all moves show their photo or drawing, no console errors. **No sign-in
+button:** the build has no `VITE_FIREBASE_*` values (see Deployment in README). Google sign-in on the live site is untested.
 
 **Open**
-- Photo rights before any public release.
+- Photo rights: the site is now public and serves the photos.
 - 4 moderate `npm audit` advisories in the build-time PWA plugin's dependencies; the offered fix is a downgrade to plugin 1.1.0.
 - Code is on GitHub (timothylok/personal-trainer, public). Exercise photos are not committed.
 
-**Next:** user feedback, fixes, then deploy to Vercel only when the user says so.
+**Next:** see Handoff at the top.

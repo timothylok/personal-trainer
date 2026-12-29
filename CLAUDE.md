@@ -167,7 +167,7 @@ Do not confuse task completion with quality.
 
 Mobile-first workout PWA in Traditional Chinese and English. See `README.md` for features and commands, and `SESSION.md` for current status.
 
-- Do not deploy to Vercel until the user says so.
+- Live at https://personaltrainer.timlok.si/. Vercel deploys from GitHub `main`, so a push publishes: push only when the user asks, with all checks green.
 - `src/data/exercises.ts` holds the moves and coaching text, `src/lib/plan.ts` the levels, weekly plan and advice, `src/lib/store.ts` saved state and session rules.
 - A move shows either `frames` (photos) or `figure` (a drawing in `src/Figure.tsx`); look at every key pose after editing a drawing.
 - All user-facing text needs both languages: interface strings in `src/i18n.ts`, move text in `src/data/exercises.ts` (Chinese) and `src/data/en.ts` (English), drills carry their own `en`. Tests and `e2e/run.mjs en` catch Chinese left in English screens.
