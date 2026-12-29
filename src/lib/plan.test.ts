@@ -120,7 +120,7 @@ describe('storage', () => {
 
   it('keeps one record per day and type', () => {
     const h = record([done('2027-01-04', { effort: 'hard' })], done('2027-01-04', { effort: 'ok' }));
-    expect(h).toEqual([done('2027-01-04', { effort: 'ok' })]);
+    expect(h).toMatchObject([done('2027-01-04', { effort: 'ok' })]);
   });
 });
 

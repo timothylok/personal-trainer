@@ -1,7 +1,7 @@
 # 每日訓練 (Daily workout)
 
 Mobile-first PWA that coaches a 17-move kettlebell and resistance-band circuit, in Traditional Chinese or English.
-React, TypeScript and Vite. No backend: progress stays in the browser's `localStorage`.
+React, TypeScript and Vite. Progress is kept in the browser's `localStorage`; signing in to sync it through Firebase is optional.
 
 ## What it does
 
@@ -29,10 +29,26 @@ React, TypeScript and Vite. No backend: progress stays in the browser's `localSt
 | `npm run build` | Type-check and build to `dist/` |
 | `npm run preview` | Serve the build at http://localhost:4173 |
 | `npm run e2e` | Phone-sized browser tests on the current build (needs Google Chrome) |
+| `npm run e2e:sync` | Security rules and two-device sync against local Firebase emulators (needs Java; no Firebase account) |
 | `npm run images` | Download any missing exercise photos (runs before dev, build and test) |
 
 To try it on a phone on the same Wi-Fi: `npm run preview -- --host`, then open the network address shown.
 Offline mode and keeping the screen awake need HTTPS, so they do not work over that address.
+
+## Cloud sync (optional)
+
+Without a config the app has no sign-in and sends nothing anywhere. To turn sync on, using the free Spark plan:
+
+1. At https://console.firebase.google.com create a project (Analytics is not needed).
+2. **Authentication > Sign-in method:** enable Google.
+3. **Authentication > Settings > Authorized domains:** make sure `localhost` is listed; add the site's domain once it is deployed.
+4. **Firestore Database:** create a database (production mode), then paste `firestore.rules` into its **Rules** tab and publish. Do not skip this: the rules are what keep each person's history private.
+5. **Project settings > Your apps:** add a web app, then copy `.env.example` to `.env.local` and fill in the four values.
+6. `npm run build && npm run preview`, tap **Sign in with Google** at the top.
+
+What syncs: workout history, level, extras and language. A paused workout stays on its device. For each day and type the
+newer record wins. Signing out keeps the history on the device; a different account signing in there does not receive it.
+To erase a cloud copy, delete the document under `users` in the Firebase console.
 
 ## Photos
 

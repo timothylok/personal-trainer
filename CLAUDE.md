@@ -175,6 +175,7 @@ Mobile-first workout PWA in Traditional Chinese and English. See `README.md` for
 - Warm-up drills live in `src/data/warmup.ts`, matched to the moves in `src/lib/warmup.ts`. Changing the number of warm-up steps shifts every saved step position: update `migrate` in `src/lib/store.ts`.
 - Stretches live in `src/data/stretches.ts`; every move needs an entry in `MOVE_AREAS`. Make no recovery or injury claims for stretching (`research/README.md`).
 - Every band move needs a `setup` line. If a photo differs from the move, explain it in `photoNote`; check photos by eye before using them.
+- Sync is optional: without `VITE_FIREBASE_*` the app must behave as before. Merge rules live in `src/lib/sync.ts`; a new synced setting goes in `SETTINGS` in `src/lib/store.ts`, and new Google addresses in the security policy in `vercel.json`. After sync changes run `npm run e2e:sync`.
 - Before calling a change done: `npm test`, `npm run build`, then `npm run e2e`, and look at `e2e/shots/`.
 - `css.postcss` in `vite.config.ts` is deliberate: it blocks an unrelated config in the parent folder.
 - Update `SESSION.md` when work stops.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { Account, AccountPill } from './Account';
 import { BandStrip, Demo, LangToggle, MoveDetail } from './components';
 import { EXTRA_SQUAT, MOVES, type Group } from './data/exercises';
 import { HTML_LANG, LangContext, localize, STRINGS, useI18n } from './i18n';
@@ -10,6 +11,7 @@ import {
 import { expire, record, startSession, useStore, type State } from './lib/store';
 import { Session, unlockAudio } from './Session';
 import { StretchList } from './Stretches';
+import { useSync, type Sync } from './useSync';
 import { STRETCHES } from './data/stretches';
 import { DAY_AREAS, pickStretches } from './lib/stretch';
 
@@ -295,12 +297,13 @@ function Today(props: ViewProps) {
   );
 }
 
-function Week({ state, today }: ViewProps) {
+function Week({ state, today, sync }: ViewProps & { sync: Sync | null }) {
   const { t } = useI18n();
   const recent = [...state.history].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 14);
   return (
     <main>
       <h1>{t.weekTitle}</h1>
+      {sync && <Account sync={sync} />}
       <p className="why">{t.weekWhy}</p>
       <ol className="week">
         {weekDates(today).map((d) => {
@@ -340,7 +343,7 @@ function Week({ state, today }: ViewProps) {
           ))}
         </ul>
       )}
-      <p className="fine">{t.historyNote}</p>
+      <p className="fine">{sync?.email ? t.sync.historyNote : t.historyNote}</p>
     </main>
   );
 }
@@ -391,9 +394,10 @@ function Moves() {
 }
 
 export default function App() {
-  const { state, update, saveFailed } = useStore();
+  const { state, update, write, saveFailed } = useStore();
   const today = useToday();
   const [route, setRoute] = useState<Route>(readRoute);
+  const sync = useSync(state, write);
 
   useEffect(() => {
     const onHash = () => {
@@ -433,7 +437,14 @@ export default function App() {
           {t.saveFailed}
         </p>
       )}
-      <LangToggle />
+      <LangToggle>
+        {sync && !inSession && view !== 'week' && (
+          <>
+            <AccountPill sync={sync} />
+            {sync.error && <span role="alert">{t.sync[sync.error]}</span>}
+          </>
+        )}
+      </LangToggle>
       {inSession ? (
         <Session active={state.active!} update={update} onExit={() => go('today')} />
       ) : (
@@ -447,7 +458,7 @@ export default function App() {
             </p>
           )}
           {view === 'today' && <Today state={state} update={update} today={today} />}
-          {view === 'week' && <Week state={state} update={update} today={today} />}
+          {view === 'week' && <Week state={state} update={update} today={today} sync={sync} />}
           {view === 'moves' && <Moves />}
           <nav className="tabs">
             {(['today', 'week', 'moves'] as const).map((r) => (

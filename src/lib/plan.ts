@@ -95,6 +95,8 @@ export interface Entry {
   level?: Level;
   minutes?: number;
   effort?: Effort;
+  /** When it was recorded; the newer record wins when devices sync. */
+  at?: number;
 }
 
 /** Local calendar date; toISOString() would shift days in UTC+ time zones. */

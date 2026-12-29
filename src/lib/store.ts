@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { detectLang, type Lang } from '../i18n';
 import { buildSteps, dateKey, LEVELS, type Effort, type Entry, type Level } from './plan';
 
@@ -18,6 +18,9 @@ export interface Active {
   restEndsAt?: number;
 }
 
+export const SETTINGS = ['level', 'squat', 'roller', 'lang'] as const;
+export type SettingKey = (typeof SETTINGS)[number];
+
 export interface State {
   lang: Lang;
   squat: boolean;
@@ -26,10 +29,14 @@ export interface State {
   safetyAccepted: boolean;
   history: Entry[];
   active: Active | null;
+  /** When the user last changed each setting; missing if never. Used by sync. */
+  settingsAt: Partial<Record<SettingKey, number>>;
+  /** Account this history belongs to, so it is never merged into another one. */
+  syncUid?: string;
 }
 
 const KEY = 'daily-routine:v1';
-export const INITIAL: State = { lang: detectLang(), squat: false, roller: false, level: 'starter', safetyAccepted: false, history: [], active: null };
+export const INITIAL: State = { lang: detectLang(), squat: false, roller: false, level: 'starter', safetyAccepted: false, history: [], active: null, settingsAt: {} };
 
 const isLevel = (v: unknown): v is Level => typeof v === 'string' && Object.hasOwn(LEVELS, v);
 const EFFORTS: Effort[] = ['easy', 'ok', 'hard'];
@@ -65,29 +72,37 @@ export function moveTo(a: Active, index: number, now = Date.now()): Active {
 
 /** The record belongs to the day the session began, even past midnight. */
 export function toEntry(a: Active, effort?: Effort): Entry {
-  return { date: a.date, type: 'circuit', level: a.level, minutes: Math.max(1, Math.round(a.activeMs / 60000)), effort };
+  return { date: a.date, type: 'circuit', level: a.level, minutes: Math.max(1, Math.round(a.activeMs / 60000)), effort, at: a.lastAt };
 }
 
 /** Drops a session left alone for hours, but keeps the workout if only the effort question was missing. */
 export function expire(s: State, now = Date.now()): State {
   const a = s.active;
   if (!a || now - a.lastAt < EXPIRES_MS) return s;
-  const finished = a.index >= stepsOf(a).length;
-  return { ...s, active: null, history: finished ? record(s.history, toEntry(a)) : s.history };
+  const entry = toEntry(a);
+  // A later record, such as one synced from another device, is kept.
+  const newer = s.history.some((e) => e.date === entry.date && e.type === entry.type && (e.at ?? 0) >= a.lastAt);
+  const finished = a.index >= stepsOf(a).length && !newer;
+  return { ...s, active: null, history: finished ? record(s.history, entry) : s.history };
 }
+
+export const isEntry = (e: unknown): e is Entry => {
+  const v = e as Entry | null;
+  return (
+    !!v && /^\d{4}-\d{2}-\d{2}$/.test(v.date) && ['circuit', 'cardio', 'mobility', 'rest'].includes(v.type) &&
+    (v.effort === undefined || EFFORTS.includes(v.effort))
+  );
+};
+
+export const isSetting = (k: SettingKey, v: unknown): boolean =>
+  k === 'level' ? isLevel(v) : k === 'lang' ? v === 'zh' || v === 'en' : typeof v === 'boolean';
 
 /** Accepts whatever is in storage and keeps only the parts that are well formed. */
 export function parseState(raw: string | null, now = Date.now()): State {
   try {
     const v = JSON.parse(raw ?? 'null');
     if (!v || typeof v !== 'object') return INITIAL;
-    const history: Entry[] = Array.isArray(v.history)
-      ? v.history.filter(
-          (e: Entry) =>
-            e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && ['circuit', 'cardio', 'mobility', 'rest'].includes(e.type) &&
-            (e.effort === undefined || EFFORTS.includes(e.effort)),
-        )
-      : [];
+    const history: Entry[] = Array.isArray(v.history) ? v.history.filter(isEntry) : [];
     const saved = v.active;
     const a = saved && isLevel(saved.level) && Number.isInteger(saved.index) ? migrate(saved) : null;
     const active: Active | null =
@@ -95,34 +110,78 @@ export function parseState(raw: string | null, now = Date.now()): State {
         ? a
         : null;
     const lang: Lang = v.lang === 'zh' || v.lang === 'en' ? v.lang : INITIAL.lang;
-    return expire(
-      { lang, squat: v.squat === true, roller: v.roller === true, level: isLevel(v.level) ? v.level : 'starter', safetyAccepted: v.safetyAccepted === true, history, active },
-      now,
+    const settings = { lang, squat: v.squat === true, roller: v.roller === true, level: isLevel(v.level) ? v.level : INITIAL.level };
+    // Choices saved before sync existed have no times; mark them as chosen so another device's defaults cannot win.
+    const settingsAt = Object.fromEntries(
+      v.settingsAt && typeof v.settingsAt === 'object'
+        ? SETTINGS.map((k) => [k, v.settingsAt[k]]).filter(([, at]) => Number.isFinite(at))
+        : SETTINGS.filter((k) => settings[k] !== INITIAL[k]).map((k) => [k, 1]),
     );
+    const syncUid = typeof v.syncUid === 'string' ? v.syncUid : undefined;
+    return expire({ ...settings, safetyAccepted: v.safetyAccepted === true, history, active, settingsAt, syncUid }, now);
   } catch {
     return INITIAL;
   }
 }
 
-/** One entry per day and type: redoing a day replaces the earlier record. */
-export function record(history: Entry[], entry: Entry): Entry[] {
-  return history.filter((e) => !(e.date === entry.date && e.type === entry.type)).concat(entry);
+/** Notes when the user changes a setting. Always later than before, even if another device's clock runs fast. */
+export function stamp(prev: State, next: State, now = Date.now()): State {
+  const changed = SETTINGS.filter((k) => next[k] !== prev[k]);
+  if (!changed.length) return next;
+  return { ...next, settingsAt: { ...next.settingsAt, ...Object.fromEntries(changed.map((k) => [k, Math.max(now, (prev.settingsAt[k] ?? 0) + 1)])) } };
 }
 
-function read(): string | null {
+/** One entry per day and type: redoing a day replaces the earlier record. */
+export function record(history: Entry[], entry: Entry): Entry[] {
+  const old = history.find((e) => e.date === entry.date && e.type === entry.type);
+  const at = Math.max(entry.at ?? Date.now(), (old?.at ?? 0) + 1);
+  return history.filter((e) => e !== old).concat({ ...entry, at });
+}
+
+function read(key = KEY): string | null {
   try {
-    return localStorage.getItem(KEY);
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
+const accountKey = (uid: string) => `${KEY}:${uid}`;
+export const loadAccount = (uid: string): State | null => {
+  const raw = read(accountKey(uid));
+  return raw === null ? null : parseState(raw);
+};
+/** Throws if storage is full, so the caller can keep what it has. */
+export const saveAccount = (uid: string, s: State) => localStorage.setItem(accountKey(uid), JSON.stringify(s));
+
 export function useStore() {
   const [state, setState] = useState<State>(() => parseState(read()));
   const [saveFailed, setSaveFailed] = useState(false);
+
+  // Follow changes made in other tabs, so this one never saves an old copy over them.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === KEY) setState(parseState(e.newValue));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  const write = useCallback((fn: (s: State) => State) => {
+    setState((s) => {
+      try {
+        const next = fn(s);
+        if (next !== s) localStorage.setItem(KEY, JSON.stringify(next));
+        return next;
+      } catch {
+        setSaveFailed(true);
+        return s;
+      }
+    });
+  }, []);
   const update = useCallback((fn: (s: State) => State) => {
     setState((s) => {
-      const next = fn(s);
+      const next = stamp(s, fn(s));
       try {
         localStorage.setItem(KEY, JSON.stringify(next));
       } catch {
@@ -131,5 +190,6 @@ export function useStore() {
       return next;
     });
   }, []);
-  return { state, update, saveFailed };
+  /** `write` is for sync: it adds no change times, and changes nothing if saving fails. */
+  return { state, update, write, saveFailed };
 }

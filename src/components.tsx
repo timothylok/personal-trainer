@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import type { Move } from './data/exercises';
 import { Figure, type FigureName } from './Figure';
@@ -156,10 +157,11 @@ export function BandStrip({ moves, done = -1 }: { moves: Move[]; done?: number }
   );
 }
 
-export function LangToggle() {
+export function LangToggle({ children }: { children?: ReactNode }) {
   const { lang, toggle, t } = useI18n();
   return (
     <div className="topbar">
+      {children}
       <button type="button" lang={lang === 'zh' ? 'en' : 'zh-Hant'} onClick={toggle}>
         {t.switchTo}
       </button>

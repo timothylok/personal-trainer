@@ -3,6 +3,10 @@ dist
 .vercel
 e2e/shots
 .env*
+!.env.example
+.firebase/
+*-debug.log
+dist-sync/
 .claude/
 # Downloaded by scripts/fetch-images.mjs; reuse rights unclear.
 public/moves/

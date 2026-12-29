@@ -29,6 +29,9 @@ Ordering rules were checked against research (`research/`): evidence is mostly w
 of raising the heart rate. Based on an article the user supplied, checked in `research/warm-up.md`. Workouts paused before
 this update resume on the same move. Arm circles use a drawing (the two photos were nearly identical). 33 unit tests, three e2e parts and the axe scan pass.
 
+**2026-12-30, Firebase sync:** optional Google sign-in with Firestore sync (user chose Firebase). An independent review found data-loss cases, all fixed and covered by tests. Tested only against the
+local emulators by script; the user then set up project `mypersonaltrainer-c0a10` (config in `.env.local`), signed in and saw it sync. Sign-in button moved to the top bar. Not yet committed.
+
 **Open**
 - Photo rights before any public release.
 - 4 moderate `npm audit` advisories in the build-time PWA plugin's dependencies; the offered fix is a downgrade to plugin 1.1.0.
