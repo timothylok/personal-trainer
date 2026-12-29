@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import type { FigureName } from './Figure';
 import type { Group, Move } from './data/exercises';
 import type { Area } from './data/stretches';
+import type { Phase } from './data/warmup';
 import { MOVE_TEXT_EN } from './data/en';
 
 export type Lang = 'zh' | 'en';
@@ -82,6 +83,16 @@ const zh = {
   doMobility: '改做活動度與恢復',
   cancel: '取消',
   addSquat: '加做高腳杯深蹲（額外動作）',
+  addRolling: '熱身加滾筒放鬆（需要滾筒，可不做）',
+  whereWarmup: (phase: string) => `熱身：${phase}`,
+  phases: {
+    release: { name: '放鬆', why: '先放鬆覺得緊的肌肉。' },
+    activate: { name: '啟動', why: '喚醒今天要用到的肌肉，專心感受它出力。' },
+    raise: { name: '升溫', why: '全身動起來，讓心跳和體溫慢慢上升。' },
+  } as Record<Phase, { name: string; why: string }>,
+  eachSideFor: (seconds: number) => `每邊 ${seconds} 秒`,
+  rollHow: '找到緊的點就停住，保持呼吸。有點痠可以，刺痛或發麻就停。',
+  skipRolling: '跳過滾筒',
   skipCooldown: '跳過收操',
   switchSide: '換邊。',
   hold: '30 秒',
@@ -121,7 +132,6 @@ const zh = {
   restHow: '喝口水，調整呼吸。',
   whereMove: (round: number, position: number, count: number) => `第 ${round} 輪，第 ${position} / ${count} 個`,
   whereRest: (next: number) => `接下來是第 ${next} 輪`,
-  warmup: '熱身',
   cooldown: '收操',
   pauseLeave: '暫停離開',
   previous: '上一個',
@@ -131,6 +141,7 @@ const zh = {
   perSideAfter: '',
   perSideShort: (dose: string, unit: string) => `每邊 ${dose} ${unit}`,
   poses: {
+    circles: ['向前繞', '向後繞'],
     punch: ['起點', '轉髖出拳'],
     chop: ['起點：髖旁', '終點：對側肩上'],
     rotext: ['趴平', '抬起胸口', '向一側轉'],
@@ -230,6 +241,16 @@ const en: typeof zh = {
   doMobility: 'Do mobility instead',
   cancel: 'Cancel',
   addSquat: 'Add goblet squats (extra move)',
+  addRolling: 'Add foam rolling to the warm-up (needs a roller, optional)',
+  whereWarmup: (phase) => `Warm-up: ${phase.toLowerCase()}`,
+  phases: {
+    release: { name: 'Release', why: 'Ease the muscles that feel tight.' },
+    activate: { name: 'Activate', why: "Wake up the muscles you'll use today, and feel them work." },
+    raise: { name: 'Raise', why: 'Get your whole body moving and let your heart rate and temperature climb.' },
+  },
+  eachSideFor: (seconds) => `${seconds} seconds each side`,
+  rollHow: 'Pause on tight spots and keep breathing. Mild soreness is fine; stop if it is sharp or tingling.',
+  skipRolling: 'Skip foam rolling',
   skipCooldown: 'Skip cool-down',
   switchSide: 'Switch sides.',
   hold: '30 seconds',
@@ -269,7 +290,6 @@ const en: typeof zh = {
   restHow: 'Sip some water and catch your breath.',
   whereMove: (round, position, count) => `Round ${round}, move ${position} of ${count}`,
   whereRest: (next) => `Round ${next} is next`,
-  warmup: 'Warm-up',
   cooldown: 'Cool-down',
   pauseLeave: 'Pause and leave',
   previous: 'Back',
@@ -279,6 +299,7 @@ const en: typeof zh = {
   perSideAfter: 'per side',
   perSideShort: (dose, unit) => `${dose} ${unit}/side`,
   poses: {
+    circles: ['Circling forward', 'Circling back'],
     punch: ['Start', 'Turn hips and punch'],
     chop: ['Start: by the hip', 'Finish: above the other shoulder'],
     rotext: ['Lie flat', 'Lift chest', 'Turn to one side'],

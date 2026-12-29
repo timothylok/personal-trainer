@@ -112,7 +112,7 @@ const EFFORTS: Effort[] = ['easy', 'ok', 'hard'];
 export function Session({ active, update, onExit }: Props) {
   useWakeLock();
   const { t, lang } = useI18n();
-  const steps = buildSteps(active.level, active.squat);
+  const steps = buildSteps(active.level, active.squat, active.roller);
   const step = steps[active.index];
   const top = useRef<HTMLHeadingElement>(null);
 
@@ -170,7 +170,7 @@ export function Session({ active, update, onExit }: Props) {
       : step.kind === 'rest'
         ? t.whereRest(step.nextRound)
         : step.kind === 'warmup'
-          ? t.warmup
+          ? t.whereWarmup(t.phases[step.phase].name)
           : t.cooldown;
 
   return (
@@ -199,12 +199,31 @@ export function Session({ active, update, onExit }: Props) {
           <MoveDetail move={move} starter={active.level === 'starter'} />
         </>
       )}
-      {(step.kind === 'warmup' || step.kind === 'cooldown') && (
+      {step.kind === 'warmup' && drill && (
+        <>
+          <p className="phase">{t.phases[step.phase].why}</p>
+          {step.drill.perSide && <p className="hold">{t.eachSideFor(step.drill.seconds / 2)}</p>}
+          <Countdown key={active.index} seconds={step.drill.seconds} sides={step.drill.perSide} />
+          <p className="how">{drill.how}</p>
+          {(step.drill.frames || step.drill.figure) && (
+            <Demo key={`demo-${active.index}`} move={{ name: drill.name, frames: step.drill.frames ?? [], figure: step.drill.figure }} />
+          )}
+          {step.phase === 'release' && (
+            <>
+              <p className="targets">{t.rollHow}</p>
+              <button type="button" className="link" onClick={() => go(steps.findIndex((s) => s.kind === 'warmup' && s.phase !== 'release') - active.index)}>
+                {t.skipRolling}
+              </button>
+            </>
+          )}
+        </>
+      )}
+      {step.kind === 'cooldown' && (
         <>
           {step.drill.stretch && drill && (
             <>
               <p className="hold">{step.drill.stretch.perSide ? t.holdEachSide : t.hold}</p>
-  <Countdown key={active.index} seconds={step.drill.seconds} sides={step.drill.stretch.perSide} />
+              <Countdown key={active.index} seconds={step.drill.seconds} sides={step.drill.stretch.perSide} />
               <StretchPhoto key={active.index} frame={step.drill.stretch.frame} name={drill.name} />
             </>
           )}
@@ -215,11 +234,9 @@ export function Session({ active, update, onExit }: Props) {
               {t.stretchHow} {t.targets(step.drill.stretch.areas.map((a) => t.areas[a]))}
             </p>
           )}
-          {step.kind === 'cooldown' && (
-            <button type="button" className="link" onClick={() => go(steps.length - active.index)}>
-              {t.skipCooldown}
-            </button>
-          )}
+          <button type="button" className="link" onClick={() => go(steps.length - active.index)}>
+            {t.skipCooldown}
+          </button>
         </>
       )}
       {step.kind === 'rest' && (

@@ -2,12 +2,13 @@
  * Hand-drawn demonstrations for moves that have no suitable photo.
  * Each figure is a set of joint positions per key pose; `t` (0 to 1) blends between them.
  */
-export type FigureName = 'punch' | 'chop' | 'rotext';
+export type FigureName = 'punch' | 'chop' | 'rotext' | 'circles';
 
 type Point = [number, number];
 type Pose = Record<string, Point>;
 
-const KEYS: Record<FigureName, Pose[]> = {
+/** Arm circles loop continuously, so they are computed from `t` instead of blended between poses. */
+const KEYS: Record<Exclude<FigureName, 'circles'>, Pose[]> = {
   // Side view, facing right. The near (punching) side is also the rear leg.
   punch: [
     {
@@ -139,10 +140,42 @@ function RotationalExtension({ p, labels }: { p: Pose; labels: [string, string] 
   );
 }
 
+/** Front view. The first half of the loop circles forward and the second back, each growing from small to large. */
+function ArmCircles({ t }: { t: number }) {
+  const back = t >= 0.5;
+  const half = (t * 2) % 1;
+  const r = 8 + 16 * half;
+  const angle = (back ? -1 : 1) * half * 4 * 2 * Math.PI;
+  const arm = (side: -1 | 1) => {
+    const centre: Point = [150 + side * 92, 70];
+    const hand: Point = [centre[0] + side * r * Math.cos(angle), centre[1] + r * Math.sin(angle)];
+    return (
+      <>
+        <circle className="path" cx={centre[0]} cy={centre[1]} r={r} />
+        <Limb points={[[150 + side * 20, 70], hand]} width={10} />
+        <Dot at={hand} r={7} />
+      </>
+    );
+  };
+  return (
+    <>
+      <path className="floor" d="M60 188H240" />
+      <Limb points={[[141, 122], [133, 183], [120, 185]]} />
+      <Limb points={[[159, 122], [167, 183], [180, 185]]} />
+      <Limb points={[[150, 118], [150, 72]]} width={28} />
+      <Limb points={[[130, 70], [170, 70]]} width={15} />
+      <Dot at={[150, 40]} />
+      {arm(-1)}
+      {arm(1)}
+    </>
+  );
+}
+
 export function Figure({ name, t, labels }: { name: FigureName; t: number; labels: [string, string] }) {
-  const pose = blend(KEYS[name], t);
+  const pose = name === 'circles' ? {} : blend(KEYS[name], t);
   return (
     <svg className="figure" viewBox="0 0 300 200" aria-hidden="true">
+      {name === 'circles' && <ArmCircles t={t} />}
       {name === 'punch' && <Punch p={pose} />}
       {name === 'chop' && <Chop p={pose} />}
       {name === 'rotext' && <RotationalExtension p={pose} labels={labels} />}

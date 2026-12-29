@@ -50,6 +50,7 @@ function Circuit({ state, update, today, onEasyDay }: ViewProps & { onEasyDay: (
   // A paused workout keeps its own level and extras, which may differ from the saved choice.
   const level = active?.level ?? state.level;
   const squat = active ? active.squat === true : state.squat;
+  const roller = active ? active.roller === true : state.roller;
   const tip = advice(history, level);
   const moves = movesFor(level, squat).map((m) => localize(m, lang));
   const doneToday = history.some((e) => e.date === dateKey(today) && e.type === 'circuit');
@@ -59,7 +60,7 @@ function Circuit({ state, update, today, onEasyDay }: ViewProps & { onEasyDay: (
   const lower = lowerLevel(state.level);
   const start = (l: Level = state.level) => {
     unlockAudio();
-    update((s) => ({ ...s, active: startSession(l, Date.now(), s.squat) }));
+    update((s) => ({ ...s, active: startSession(l, Date.now(), s.squat, s.roller) }));
     go('session');
   };
   const setLevel = (l: Level) => update((s) => ({ ...s, level: l }));
@@ -79,7 +80,7 @@ function Circuit({ state, update, today, onEasyDay }: ViewProps & { onEasyDay: (
       )}
       <p>
         {active && t.activeLevel(t.levels[level].label)}
-        {t.levelLine(t.levels[level].summary, estimateMinutes(level, squat))}
+        {t.levelLine(t.levels[level].summary, estimateMinutes(level, squat, roller))}
         {squat && ` ${t.plusSquat}`}
       </p>
       {!active && (
@@ -89,6 +90,15 @@ function Circuit({ state, update, today, onEasyDay }: ViewProps & { onEasyDay: (
             update((s) => ({ ...s, squat: on }));
           }} />
           {t.addSquat}
+        </label>
+      )}
+      {!active && (
+        <label className="extra">
+          <input type="checkbox" checked={state.roller} onChange={(e) => {
+            const on = e.target.checked;
+            update((s) => ({ ...s, roller: on }));
+          }} />
+          {t.addRolling}
         </label>
       )}
       <BandStrip moves={moves} />

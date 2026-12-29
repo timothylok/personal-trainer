@@ -155,3 +155,6 @@ figcaption .link { white-space: nowrap; }
 .stretches details > p:last-child { padding-bottom: 0.75rem; margin-bottom: 0; }
 .hold ~ .countdown { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
 .hold ~ .countdown .big { font-size: 3.5rem; margin: 0; }
+.phase { color: var(--muted); margin: 0.25rem 0 0.5rem; }
+.phase ~ .countdown { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
+.phase ~ .countdown .big { font-size: 3.5rem; margin: 0; }

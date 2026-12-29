@@ -4,18 +4,20 @@ import { Figure, type FigureName } from './Figure';
 import { useI18n } from './i18n';
 
 /** Alternates the photos in movement order so they read as the exercise; a lone photo stays still. */
-export function Demo({ move }: { move: Move }) {
+export function Demo({ move }: { move: Pick<Move, 'name' | 'frames' | 'figure' | 'photoNote'> }) {
   return move.figure ? <DrawnDemo move={move} figure={move.figure} /> : <PhotoDemo move={move} />;
 }
 
 const prefersStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Moves smoothly from the first pose to the last and back; tapping steps through the key poses. */
-function DrawnDemo({ move, figure }: { move: Move; figure: FigureName }) {
+function DrawnDemo({ move, figure }: { move: Pick<Move, 'name' | 'photoNote'>; figure: FigureName }) {
   const { t: text } = useI18n();
   const poses = text.poses[figure];
   const last = poses.length - 1;
-  const [t, setT] = useState(0);
+  // A loop runs round and round; the others go out to the last pose and back.
+  const loop = figure === 'circles';
+  const [t, setT] = useState(loop ? 0.25 : 0);
   const [playing, setPlaying] = useState(() => !prefersStill());
 
   useEffect(() => {
@@ -24,6 +26,11 @@ function DrawnDemo({ move, figure }: { move: Move; figure: FigureName }) {
     const start = performance.now();
     const seconds = 1.6 * last;
     const tick = (now: number) => {
+      if (loop) {
+        setT(((now - start) / 12000) % 1);
+        frame = requestAnimationFrame(tick);
+        return;
+      }
       // Out and back, holding briefly at both ends.
       const phase = ((now - start) / 1000 / seconds) % 2;
       const raw = Math.min(1, Math.max(0, (phase > 1 ? 2 - phase : phase) * 1.3 - 0.15));
@@ -32,9 +39,9 @@ function DrawnDemo({ move, figure }: { move: Move; figure: FigureName }) {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, last]);
+  }, [playing, last, loop]);
 
-  const nearest = Math.round(t * last);
+  const nearest = loop ? Math.floor(t * poses.length) : Math.round(t * last);
   return (
     <figure className="demo">
       <button
@@ -42,7 +49,8 @@ function DrawnDemo({ move, figure }: { move: Move; figure: FigureName }) {
         className="demo-frame drawn"
         onClick={() => {
           setPlaying(false);
-          setT(((playing ? 0 : nearest + 1) % poses.length) / last);
+          const next = (playing ? 0 : nearest + 1) % poses.length;
+          setT(loop ? (next + 0.5) / poses.length : next / last);
         }}
         aria-label={text.drawnLabel(move.name, poses[nearest])}
       >
@@ -59,7 +67,7 @@ function DrawnDemo({ move, figure }: { move: Move; figure: FigureName }) {
   );
 }
 
-function PhotoDemo({ move }: { move: Move }) {
+function PhotoDemo({ move }: { move: Pick<Move, 'name' | 'frames' | 'photoNote'> }) {
   const { t: text } = useI18n();
   const frames = move.frames.map((f) => `/moves/${f}.jpg`);
   const [frame, setFrame] = useState(0);

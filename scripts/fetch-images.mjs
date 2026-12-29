@@ -4,7 +4,7 @@ import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 const source = (
-  await Promise.all(['exercises', 'stretches'].map((f) => readFile(new URL(`../src/data/${f}.ts`, import.meta.url), 'utf8')))
+  await Promise.all(['exercises', 'stretches', 'warmup'].map((f) => readFile(new URL(`../src/data/${f}.ts`, import.meta.url), 'utf8')))
 ).join('\n');
 const ids = new Set([...source.matchAll(/frames: \[([^\]]+)\]/g)].flatMap((m) => [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1])));
 const out = new URL('../public/moves/', import.meta.url);

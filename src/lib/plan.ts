@@ -1,5 +1,7 @@
-import { EXTRA_SQUAT, MOVES, WALK, WARMUP, type Drill, type Move } from '../data/exercises';
+import { EXTRA_SQUAT, MOVES, WALK, type Drill, type Move } from '../data/exercises';
+import type { Phase, WarmupDrill } from '../data/warmup';
 import { stretchesAfter } from './stretch';
+import { warmupFor } from './warmup';
 
 export type Level = 'starter' | 'build' | 'full';
 export type Effort = 'easy' | 'ok' | 'hard';
@@ -14,7 +16,8 @@ export const LEVELS: Record<Level, { moveIds: number[]; rounds: number }> = {
 export const ROUND_REST_SECONDS = 120;
 
 export type Step =
-  | { kind: 'warmup' | 'cooldown'; drill: Drill }
+  | { kind: 'warmup'; phase: Phase; drill: WarmupDrill }
+  | { kind: 'cooldown'; drill: Drill }
   | { kind: 'move'; move: Move; round: number; dose: string; position: number; count: number }
   | { kind: 'rest'; seconds: number; nextRound: number };
 
@@ -40,10 +43,10 @@ export function cooldownFor(moves: Move[]): Drill[] {
   ];
 }
 
-export function buildSteps(level: Level, squat = false): Step[] {
+export function buildSteps(level: Level, squat = false, roller = false): Step[] {
   const { rounds } = LEVELS[level];
   const moves = movesFor(level, squat);
-  const steps: Step[] = WARMUP.map((drill) => ({ kind: 'warmup', drill }));
+  const steps: Step[] = warmupFor(moves.map((m) => m.id), roller).map((w) => ({ kind: 'warmup', ...w }));
   for (let round = 1; round <= rounds; round++) {
     moves.forEach((move, i) => {
       steps.push({
@@ -61,8 +64,8 @@ export function buildSteps(level: Level, squat = false): Step[] {
   return steps.concat(cooldownFor(moves).map((drill) => ({ kind: 'cooldown', drill })));
 }
 
-export function estimateMinutes(level: Level, squat = false): number {
-  const seconds = buildSteps(level, squat).reduce((sum, s) => {
+export function estimateMinutes(level: Level, squat = false, roller = false): number {
+  const seconds = buildSteps(level, squat, roller).reduce((sum, s) => {
     if (s.kind === 'rest') return sum + s.seconds;
     if (s.kind === 'move') return sum + (s.move.perSide ? 75 : 50);
     return sum + s.drill.seconds;

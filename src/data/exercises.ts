@@ -160,14 +160,6 @@ export interface Drill {
   stretch?: { frame: string; areas: Area[]; perSide: boolean };
 }
 
-export const WARMUP: Drill[] = [
-  { name: '原地踏步或快走', how: '手臂自然擺動，讓身體熱起來', en: { name: "March or brisk walk", how: "Swing your arms naturally and warm up" }, seconds: 90 },
-  { name: '手臂繞圈', how: '向前、向後各半，幅度由小到大', en: { name: "Arm circles", how: "Half forward, half back, small to large" }, seconds: 45 },
-  { name: '髖關節繞圈', how: '雙手插腰，兩個方向都做', en: { name: "Hip circles", how: "Hands on hips, both directions" }, seconds: 45 },
-  { name: '徒手深蹲', how: '慢下快起，蹲到舒服的深度', en: { name: "Bodyweight squat", how: "Slow down, quick up, to a comfortable depth" }, seconds: 60 },
-  { name: '鳥狗式', how: '四足跪姿，對側手腳伸直再收回', en: { name: "Bird dog", how: "On all fours, extend opposite arm and leg, then return" }, seconds: 60 },
-];
-
 /** Opens every cool-down; the stretches that follow depend on what was trained. */
 export const WALK: Drill = {
   name: '慢走緩和', how: '慢慢走動，鼻吸口吐，讓心跳降下來', seconds: 60,

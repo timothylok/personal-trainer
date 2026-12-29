@@ -25,6 +25,10 @@
 Ordering rules were checked against research (`research/`): evidence is mostly weak, so the original order stays.
 28 unit tests, three e2e parts and an axe scan of eight screens pass.
 
+**2026-12-29, three-phase warm-up:** optional foam rolling (off by default), activation matched to the moves, then 5 minutes
+of raising the heart rate. Based on an article the user supplied, checked in `research/warm-up.md`. Workouts paused before
+this update resume on the same move. Arm circles use a drawing (the two photos were nearly identical). 33 unit tests, three e2e parts and the axe scan pass.
+
 **Open**
 - Photo rights before any public release.
 - 4 moderate `npm audit` advisories in the build-time PWA plugin's dependencies; the offered fix is a downgrade to plugin 1.1.0.

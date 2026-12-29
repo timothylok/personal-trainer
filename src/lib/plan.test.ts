@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
-import { EXTRA_SQUAT, MOVES, WALK, WARMUP } from '../data/exercises';
+import { EXTRA_SQUAT, MOVES, WALK } from '../data/exercises';
+import { ACTIVATE, RAISE, RELEASE } from '../data/warmup';
+import { warmupFor } from './warmup';
 import { MOVE_TEXT_EN } from '../data/en';
 import { MOVE_AREAS, STRETCHES } from '../data/stretches';
 import { DAY_AREAS, pickStretches, stretchesAfter } from './stretch';
@@ -136,7 +138,7 @@ describe('languages', () => {
   });
 
   it('has English for every drill, list and label', () => {
-    for (const d of [...WARMUP, WALK, ...STRETCHES]) expect(JSON.stringify(d.en)).not.toMatch(chinese);
+    for (const d of [...RELEASE, ...ACTIVATE, ...RAISE, WALK, ...STRETCHES]) expect(JSON.stringify(d.en)).not.toMatch(chinese);
     // switchTo is the one label deliberately written in the other language.
     expect(JSON.stringify({ ...STRINGS.en, switchTo: '' })).not.toMatch(chinese);
     for (const key of Object.keys(STRINGS.zh.days) as (keyof typeof STRINGS.zh.days)[])
@@ -199,5 +201,41 @@ describe('cool-down stretches', () => {
     const cool = buildSteps('starter').filter((s) => s.kind === 'cooldown');
     expect(cool[0]).toMatchObject({ drill: { name: WALK.name } });
     expect(cool.length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('three-phase warm-up', () => {
+  const phases = (ids: number[], roller: boolean) => warmupFor(ids, roller).map((w) => w.phase);
+  const all = MOVES.map((m) => m.id);
+
+  it('activates, then raises; foam rolling comes first and only when chosen', () => {
+    expect(phases(all, false)).toEqual([...Array(3).fill('activate'), ...Array(5).fill('raise')]);
+    expect(phases(all, true)).toEqual([...Array(3).fill('release'), ...phases(all, false)]);
+  });
+
+  it('spends at least 5 minutes raising the heart rate', () => {
+    expect(RAISE.reduce((sum, d) => sum + d.seconds, 0)).toBeGreaterThanOrEqual(300);
+  });
+
+  it('matches the muscles trained', () => {
+    const names = (ids: number[]) => warmupFor(ids, true).map((w) => w.drill.en.name);
+    expect(names([18])).toEqual(expect.arrayContaining(['Glute bridge', 'Roll the front of your thighs']));
+    expect(names([2, 9])).toContain('Band pull-apart');
+  });
+
+  it('has every photo it names', () => {
+    for (const d of [...RELEASE, ...ACTIVATE, ...RAISE])
+      for (const f of d.frames ?? []) expect(existsSync(`public/moves/${f}.jpg`), f).toBe(true);
+  });
+
+  it('keeps the place of a workout paused before the warm-up changed', () => {
+    const t0 = new Date(2027, 0, 4, 8).getTime();
+    const resume = (index: number) => {
+      const { roller: _, ...old } = { ...startSession('starter', t0), index };
+      return buildSteps('starter')[parseState(JSON.stringify({ active: old }), t0).active!.index];
+    };
+    expect(resume(2)).toMatchObject({ kind: 'warmup' });
+    expect(resume(5)).toMatchObject({ kind: 'move', position: 1 });
+    expect(resume(13)).toMatchObject({ kind: 'move', position: 9 });
   });
 });

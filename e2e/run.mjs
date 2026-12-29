@@ -46,7 +46,8 @@ async function english() {
     await noChinese('moves');
   }
   await page.getByRole('link', { name: 'Today' }).click();
-  await page.getByRole('checkbox').check();
+  await page.getByRole('checkbox', { name: /goblet/ }).check();
+  await page.getByRole('checkbox', { name: /foam rolling/ }).check();
   await button('Start workout').click();
   await noChinese('feel');
   await button('Tired').click();
@@ -55,7 +56,11 @@ async function english() {
   for (let i = 0; !(await page.getByRole('heading', { name: 'Workout done' }).count()); i++) {
     assert.ok(i < 30, 'never reached the end');
     await noChinese(`step ${i}`);
-    if (i === 5) await shot('en-2-move');
+    if (i === 0) {
+      await page.getByText('Warm-up: release').waitFor();
+      await shot('en-2a-release');
+    }
+    if (i === 11) await shot('en-2-move');
     await button('Done, next').click();
   }
   await noChinese('finish');
@@ -97,6 +102,12 @@ try {
   await button('開始計時').click();
   await page.clock.runFor(91_000);
   await page.getByText('時間到。').waitFor();
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0));
+  await noSideScroll();
+  await shot('3b-activate');
+  for (let i = 0; i < 3; i++) await button('完成，下一個').click();
+  await page.getByText('熱身：升溫').waitFor();
+  await shot('3b-raise');
   for (let i = 0; i < 5; i++) await button('完成，下一個').click();
   await page.getByRole('heading', { name: '彈力帶壺鈴彎舉' }).waitFor();
   await page.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0));
@@ -111,7 +122,7 @@ try {
   assert.equal(await page.getByRole('radio').count(), 0);
   await button('從頭開始').click();
   await button('確定清除進度，重新開始').waitFor();
-  await shot('3b-paused');
+  await shot('3d-paused');
   await button('繼續訓練').click();
   await page.getByRole('heading', { name: '彈力帶壺鈴彎舉' }).waitFor();
 
@@ -138,6 +149,23 @@ try {
   await shot('5-library');
 
   } else {
+  // Foam rolling is remembered and can be skipped in one tap.
+  await page.getByRole('checkbox', { name: /滾筒/ }).check();
+  await button('開始訓練').click();
+  await button('普通').click();
+  await page.getByText('熱身：放鬆').waitFor();
+  await button('跳過滾筒').click();
+  await page.getByText('熱身：啟動').waitFor();
+  await button('暫停離開').click();
+  await button('從頭開始').click();
+  await button('確定清除進度，重新開始').click();
+  await button('普通').click();
+  await page.getByText('熱身：放鬆').waitFor();
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('about:blank');
+  await page.goto(base);
+  await button('我了解了').click();
+
   // Full level: the rest screen appears between rounds and counts down by itself.
   await page.getByRole('radio', { name: '完整' }).check();
   // Tired on the full level: one step down for today, saved choice untouched.
@@ -149,7 +177,7 @@ try {
   await button('從頭開始').click();
   await button('確定清除進度，重新開始').click();
   await button('精神很好').click();
-  for (let i = 0; i < 22; i++) await button('完成，下一個').click();
+  for (let i = 0; i < 25; i++) await button('完成，下一個').click();
   await page.getByRole('heading', { name: '休息一下' }).waitFor();
   await page.clock.runFor(30_000);
   assert.equal(await page.getByRole('timer').textContent(), '1:30');
@@ -177,7 +205,7 @@ try {
   await other.getByRole('button', { name: '今天改做循環訓練' }).click();
   await other.getByRole('button', { name: '開始訓練' }).click();
   await other.getByRole('button', { name: '普通' }).click();
-  for (let i = 0; i < 14; i++) await other.getByRole('button', { name: '完成，下一個' }).click();
+  for (let i = 0; i < 17; i++) await other.getByRole('button', { name: '完成，下一個' }).click();
   await other.getByRole('button', { name: '跳過收操' }).click();
   await other.getByRole('button', { name: '很輕鬆' }).click();
   await other.getByText('今天的循環訓練完成了。').waitFor();

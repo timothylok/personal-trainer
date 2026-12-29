@@ -172,6 +172,7 @@ Mobile-first workout PWA in Traditional Chinese and English. See `README.md` for
 - A move shows either `frames` (photos) or `figure` (a drawing in `src/Figure.tsx`); look at every key pose after editing a drawing.
 - All user-facing text needs both languages: interface strings in `src/i18n.ts`, move text in `src/data/exercises.ts` (Chinese) and `src/data/en.ts` (English), drills carry their own `en`. Tests and `e2e/run.mjs en` catch Chinese left in English screens.
 - The 17 moves keep their original order; read `ordering.md` before changing it. The goblet squat (`EXTRA_SQUAT`) is an extra and not part of `MOVES`.
+- Warm-up drills live in `src/data/warmup.ts`, matched to the moves in `src/lib/warmup.ts`. Changing the number of warm-up steps shifts every saved step position: update `migrate` in `src/lib/store.ts`.
 - Stretches live in `src/data/stretches.ts`; every move needs an entry in `MOVE_AREAS`. Make no recovery or injury claims for stretching (`research/README.md`).
 - Every band move needs a `setup` line. If a photo differs from the move, explain it in `photoNote`; check photos by eye before using them.
 - Before calling a change done: `npm test`, `npm run build`, then `npm run e2e`, and look at `e2e/shots/`.
