@@ -170,6 +170,7 @@ Mobile-first workout PWA in Traditional Chinese and English. See `README.md` for
 - Live at https://personaltrainer.timlok.si/. Vercel deploys from GitHub `main`, so a push publishes: push only when the user asks, with all checks green.
 - `src/data/exercises.ts` holds the moves and coaching text, `src/lib/plan.ts` the levels, weekly plan and advice, `src/lib/store.ts` saved state and session rules.
 - A move shows either `frames` (photos) or `figure` (a drawing in `src/Figure.tsx`); look at every key pose after editing a drawing.
+- A move with `video` plays `public/videos/`; its sources are in `D:\ai\OpenMontage\projects` (see Videos in `README.md`). After replacing a clip, check it against `moves.md` and update or remove its `videoNote`.
 - All user-facing text needs both languages: interface strings in `src/i18n.ts`, move text in `src/data/exercises.ts` (Chinese) and `src/data/en.ts` (English), drills carry their own `en`. Tests and `e2e/run.mjs en` catch Chinese left in English screens.
 - The 17 moves keep their original order; read `ordering.md` before changing it. The goblet squat (`EXTRA_SQUAT`) is an extra and not part of `MOVES`.
 - Warm-up drills live in `src/data/warmup.ts`, matched to the moves in `src/lib/warmup.ts`. Changing the number of warm-up steps shifts every saved step position: update `migrate` in `src/lib/store.ts`.

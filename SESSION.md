@@ -1,24 +1,23 @@
 # Session notes
 
-## Handoff (2026-12-30)
+## Handoff (2027-01-01)
 
 **Where things stand**
-- Live: https://personaltrainer.timlok.si/ (the first vercel.app address no longer serves it; Vercel builds GitHub `main`; a push publishes).
-- Security fixes, move videos and `moves.md` committed and pushed on 2026-12-30.
-- After the user's redeploy the live site has the sign-in button and no console errors.
-- The user added the Vercel address to Firebase's authorized domains and reports that sign-in works on the live site.
-- The user added the custom domain (DNS at Cloudflare). Checked: page loads, photos and drawings show, Google's sign-in
-  window opens, no console errors. The user then signed in and reported it synced.
+- Live: https://personaltrainer.timlok.si/ (checked 2027-01-01: page and clips load; the old vercel.app address returns 404).
+  Vercel builds GitHub `main`, so a push publishes.
+- Last app change: `0de46a4` (seven clips re-posed). All 17 live clips matched the local files after that push.
+- All 17 moves play the grey mannequin clips. Moves 1 and 3 show no band; their `videoNote` says so.
+- The user signed in and synced on the live site. Cloud rules were published by the user.
+- Documentation updated and pushed on 2027-01-01, after all checks passed (51 unit tests, build, three e2e parts).
 
-- The user published the new `firestore.rules` in Firebase before that push.
+**Next step:** user feedback. Ideas not started: bands in clips 1 and 3; clips for warm-ups, stretches and the goblet squat.
+To check if not done already: sync between phone and computer, and sign-in from the home screen icon.
 
-**Next step:** user feedback. To check if not done already: sync between phone and computer, and sign-in from the
-home screen icon.
-
-**Untested:** sign-in from an installed home screen app, timers, sound and screen wake lock on a real phone, warm-up drills and drawings by a trainer.
+**Untested:** sign-in from an installed home screen app, video playback, timers, sound and screen wake lock on a real
+phone; clips, warm-up drills, drawings and coaching text by a trainer.
 
 **Run it here:** `npm test`, `npm run build`, `npm run e2e`, and `npm run e2e:sync` for sync (needs Java).
-`.env.local` holds the Firebase values and is not in git.
+`.env.local` holds the Firebase values and is not in git. Video sources: see Videos in `README.md`.
 
 ## 2026-12-29
 
@@ -70,6 +69,12 @@ moves 1 and 3 (no band); check move 8's arm extension. After replacing a clip, u
 **2026-12-31, video fixes:** three agents compared all 17 clips with the app text. Moves 5, 8, 9, 10, 13, 14 and 17
 were re-posed and re-rendered in `D:\ai\OpenMontage\projects`, move 4 got a note, `moves.md` was corrected for 5 and 8.
 The user checked them locally and approved the push. Moves 1 and 3 still have no band.
+
+**2026-12-31, character trial (dropped):** tried MakeHuman II characters to replace the mannequin, with one trial clip
+of move 2. The user did not like it. MakeHuman, its characters and the trial folder were removed; the app and its clips
+never changed. Passing before the last push: 51 unit tests, build, axe scan, the full e2e suite five times in a row
+(`e2e:sync` not re-run: no sync code changed). One `u[v] is not a function` error seen once in the `daily` e2e part
+was not reproduced; cause unknown.
 
 **Open**
 - Low security items: quota abuse by signed-in users, privacy text (phones contact Google before sign-in), history left on

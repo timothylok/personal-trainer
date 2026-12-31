@@ -82,6 +82,10 @@ its photos; see `moves.md` for what each clip should show. Videos are part of th
 - `move-01.mp4` to `move-17.mp4`: built from "Third Person Animations" (https://skfb.ly/osTu7) by Artem_Dubinin,
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: reposed, animations removed, recoloured grey.
   The app shows this credit under each video. The MIT `LICENSE` does not cover them.
+- Sources are outside this repository, in `D:\ai\OpenMontage\projects` on the author's computer: `exercise-lib\`
+  (shared Blender library and mannequin) and `move-NN\exercise.py`, one script per move. They are not backed up by git.
+- To re-render, from that folder: `sh exercise-lib/render_all.sh 02` (Blender 5.3.1), then copy
+  `move-02\renders\move-02.mp4` to `public/videos/` and check the clip against `moves.md`.
 - Where a clip differs from the move, `videoNote` says how (moves 1 and 3 have no band; move 4 walks on the spot).
 
 ## Not medical advice
