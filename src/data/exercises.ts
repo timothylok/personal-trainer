@@ -59,7 +59,7 @@ export const MOVES: Move[] = [
     id: 4, name: '單手壺鈴提行', group: 'core', gear: '壺鈴', muscles: '握力、核心、肩穩定',
     dose: '30–40', starterDose: '20', unit: '公尺', perSide: true,
     cues: ['屈髖屈膝、背打直，把壺鈴提起', '肩膀保持水平，收緊腹部，小步穩走', '空間不夠就來回折返'],
-    avoid: '身體歪向任何一邊', easier: '換輕一點的壺鈴，或原地踏步 30 秒', video: 'move-04', frames: ['Farmers_Walk-1'], photoNote: '照片是雙手提行；你只提一邊。',
+    avoid: '身體歪向任何一邊', easier: '換輕一點的壺鈴，或原地踏步 30 秒', video: 'move-04', videoNote: '影片在原地示範步伐；實際要向前走。', frames: ['Farmers_Walk-1'], photoNote: '照片是雙手提行；你只提一邊。',
   },
   {
     id: 5, name: '彈力帶臀部後踢', group: 'lower', gear: '彈力帶', muscles: '臀大肌',

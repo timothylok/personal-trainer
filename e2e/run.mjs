@@ -17,8 +17,13 @@ const context = await browser.newContext({ ...devices['iPhone 13'], locale: 'zh-
 const page = await context.newPage();
 page.setDefaultTimeout(4000);
 const problems = [];
-page.on('pageerror', (e) => problems.push(e.message));
-page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+page.on('pageerror', (e) => problems.push(e.stack ?? e.message));
+// Two messages are expected: another site's script cannot load offline, and Chrome may still be
+// reading a clip from memory when leaving its move releases it. Our own files must still load.
+const expected = (text, url) =>
+  (text.includes('ERR_INTERNET_DISCONNECTED') && !url.startsWith(base)) ||
+  (text.includes('ERR_FILE_NOT_FOUND') && url.startsWith('blob:'));
+page.on('console', (m) => m.type() === 'error' && !expected(m.text(), m.location().url) && problems.push(m.text()));
 const shot = (name) => page.screenshot({ path: `e2e/shots/${name}.png` });
 const button = (name) => page.getByRole('button', { name, exact: true });
 const noSideScroll = async () =>

@@ -96,7 +96,7 @@ watch each video against the cues before using it.
 - **Equipment / anchor:** Band anchored at ankle height in front.
 - **Start:** Standing facing the anchor, both hands on a wall or post, left knee soft. Band from a low anchor in front to the right ankle.
 - **Movement:** Drive the right heel straight back with the glute, leg nearly straight, then return.
-- **End:** Right foot about 30–45° behind the body, pelvis still square and level.
+- **End:** Right foot about 20° behind the body, no higher, pelvis still square and level.
 - **Timing:** Back 1 s, hold 0.5 s, return 2 s
 - **Must be right:** Lower back does not arch; movement comes from the hip only.
 - **App cues:** 扶牆站穩，支撐腳微彎；腳跟向後推，用臀部發力；慢慢收回，腳不落地更進階
@@ -143,10 +143,10 @@ watch each video against the cues before using it.
 
 `move-08` · Band · Deep core, anti-rotation · 6 reps each side (starter 5)
 
-- **Camera:** Front
+- **Camera:** Front 3/4 from the side away from the anchor, so the press is visible
 - **Equipment / anchor:** Band anchored at chest height, to the side.
 - **Start:** Standing side-on to the anchor (anchor to the character’s left), feet shoulder-width, knees soft, both hands clasping the band at the breastbone.
-- **Movement:** Press both hands straight out, trace one small circle (about 30 cm) with straight arms, then draw the hands back in.
+- **Movement:** Press both hands straight out at chest height, trace one small circle (about 30 cm) with straight arms, then draw the hands back in.
 - **End:** Hands back at the breastbone.
 - **Timing:** Press 1 s, circle 2 s, return 1 s
 - **Must be right:** Navel stays facing the camera the whole time; the band must visibly pull sideways and be resisted.

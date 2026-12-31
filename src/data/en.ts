@@ -25,6 +25,7 @@ export const MOVE_TEXT_EN: Record<number, MoveText> = {
     avoid: 'Leaning forward or twisting', easier: 'Kettlebell only, smaller range', photoNote: 'The photo uses a dumbbell.',
   },
   4: {
+    videoNote: 'The video shows the steps on the spot; you walk forward.',
     name: 'Single-arm kettlebell carry', gear: 'Kettlebell', muscles: 'Grip, core, shoulder stability', unit: 'm',
     cues: ['Bend hips and knees and lift with a flat back', 'Shoulders level, core tight, short steady steps', 'Short on space? Walk back and forth'],
     avoid: 'Leaning to either side', easier: 'Use a lighter kettlebell, or march on the spot for 30 seconds', photoNote: 'The photo carries in both hands; you carry on one side.',

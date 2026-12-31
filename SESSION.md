@@ -67,6 +67,10 @@ the app; the clip has no band, so a note says so). Offline playback tested in Ch
 All 17 moves now play the user's clips; the user is checking them locally. Move 11 re-rendered and replaced (knee fixed). To re-render:
 moves 1 and 3 (no band); check move 8's arm extension. After replacing a clip, update or remove its `videoNote`.
 
+**2026-12-31, video fixes:** three agents compared all 17 clips with the app text. Moves 5, 8, 9, 10, 13, 14 and 17
+were re-posed and re-rendered in `D:\ai\OpenMontage\projects`, move 4 got a note, `moves.md` was corrected for 5 and 8.
+The user checked them locally and approved the push. Moves 1 and 3 still have no band.
+
 **Open**
 - Low security items: quota abuse by signed-in users, privacy text (phones contact Google before sign-in), history left on
   shared devices after sign-out, safety notice skipped for a second account, tighter security policy, API key restriction.
